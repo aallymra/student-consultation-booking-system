@@ -1,8 +1,5 @@
 # Student Consultation Booking System
 
-## Project Title
-Student Consultation Booking System
-
 ## Group Members
 1. Nurul Shafika Izzati
 2. Nur Alyaa Amira Binti Armi
