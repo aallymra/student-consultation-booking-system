@@ -1,0 +1,38 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Consultation Booking System{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <div class="app-shell{% if not user.is_authenticated %} app-shell--auth{% endif %}">
+        {% if user.is_authenticated %}
+            {% include "partials/sidebar.html" %}
+        {% endif %}
+
+        <div class="app-main">
+            {% if user.is_authenticated %}
+                {% include "partials/topbar.html" %}
+            {% endif %}
+
+            <main class="page-content{% if not user.is_authenticated %} page-content--auth{% endif %}" id="main-content">
+                {% if messages %}
+                    <div class="flash-messages" role="status" aria-live="polite">
+                        {% for message in messages %}
+                            <p class="flash-message flash-message--{{ message.tags }}">{{ message }}</p>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                {% block content %}
+                {% endblock %}
+            </main>
+        </div>
+    </div>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,60 @@
+{% load static %}
+<aside class="sidebar" aria-label="Main navigation">
+    <div class="sidebar-brand">
+        <img class="sidebar-brand__icon" src="{% static 'images/cap-icon.svg' %}" alt="">
+        <span class="sidebar-brand__name">SCBS</span>
+    </div>
+    <p class="sidebar-brand__description">Student Consultation<br>Booking System</p>
+
+    <details class="sidebar-menu" open>
+        <summary class="sidebar-menu__toggle">
+            <span>Navigation</span>
+            <span class="sidebar-menu__chevron" aria-hidden="true"></span>
+        </summary>
+        <div class="sidebar-menu__content">
+            {% if user.student %}
+                <p class="sidebar-section-label">STUDENT PORTAL</p>
+                <nav class="sidebar-nav" aria-label="Student navigation">
+                    <a class="sidebar-link{% if request.resolver_match.url_name == 'student_dashboard' %} is-active{% endif %}"
+                       href="{% url 'student_dashboard' %}"
+                       {% if request.resolver_match.url_name == 'student_dashboard' %}aria-current="page"{% endif %}>
+                        <img src="{% static 'images/home-icon.svg' %}" alt="">
+                        <span>Dashboard</span>
+                    </a>
+                    <span class="sidebar-link">
+                        <img src="{% static 'images/sidebar-search-icon.svg' %}" alt="">
+                        <span>View Available Slots</span>
+                    </span>
+                    <span class="sidebar-link">
+                        <img src="{% static 'images/calendar-icon.svg' %}" alt="">
+                        <span>My Bookings</span>
+                    </span>
+                </nav>
+                <p class="sidebar-footer">SCBS&nbsp; / &nbsp;Student</p>
+            {% elif user.lecturer %}
+                <p class="sidebar-section-label">LECTURER PORTAL</p>
+                <nav class="sidebar-nav" aria-label="Lecturer navigation">
+                    <a class="sidebar-link{% if request.resolver_match.url_name == 'lecturer_dashboard' %} is-active{% endif %}"
+                       href="{% url 'lecturer_dashboard' %}"
+                       {% if request.resolver_match.url_name == 'lecturer_dashboard' %}aria-current="page"{% endif %}>
+                        <img src="{% static 'images/home-icon.svg' %}" alt="">
+                        <span>Dashboard</span>
+                    </a>
+                    <span class="sidebar-link">
+                        <img src="{% static 'images/calendar-icon.svg' %}" alt="">
+                        <span>Booking Requests</span>
+                    </span>
+                    <span class="sidebar-link">
+                        <img src="{% static 'images/calendar-icon.svg' %}" alt="">
+                        <span>My Availability</span>
+                    </span>
+                    <span class="sidebar-link">
+                        <img src="{% static 'images/calendar-icon.svg' %}" alt="">
+                        <span>Upcoming Consultations</span>
+                    </span>
+                </nav>
+                <p class="sidebar-footer">SCBS&nbsp; / &nbsp;Lecturer</p>
+            {% endif %}
+        </div>
+    </details>
+</aside>

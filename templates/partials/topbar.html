@@ -1,0 +1,20 @@
+{% load static %}
+<header class="topbar">
+    <div class="topbar-search" aria-hidden="true">
+        <img src="{% static 'images/topbar-search-icon.svg' %}" alt="">
+        <span>Search lecturers, subjects, or topics...</span>
+    </div>
+
+    <div class="topbar-account">
+        <span class="topbar-account__name">{{ user.username }}</span>
+        {% if user.student %}
+            <img class="topbar-account__avatar" src="{% static 'images/profile-student.png' %}" alt="">
+        {% elif user.lecturer %}
+            <img class="topbar-account__avatar" src="{% static 'images/profile-lecturer.png' %}" alt="">
+        {% endif %}
+        <form class="topbar-logout" method="POST" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button type="submit">Logout</button>
+        </form>
+    </div>
+</header>

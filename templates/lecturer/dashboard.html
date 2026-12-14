@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+
+{% block title %}Lecturer Dashboard{% endblock %}
+
+{% block content %}
+
+<h1>Lecturer Dashboard</h1>
+
+<p>Welcome, {{ user.username }}!</p>
+
+<h3>Welcome to Consultation Booking System</h3>
+
+<p>You are logged in as a Lecturer.</p>
+
+<h3>Lecturer Menu</h3>
+
+<ul>
+    <li>Create Consultation Slots</li>
+    <li>View Booking Requests</li>
+    <li>Approve Booking</li>
+    <li>Reject Booking</li>
+</ul>
+
+{% endblock %}

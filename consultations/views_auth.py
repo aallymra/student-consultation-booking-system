@@ -1,0 +1,46 @@
+from django.shortcuts import render, redirect
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+
+def login_view(request):
+    if request.method == 'POST':
+        username = request.POST.get("username")
+        password = request.POST.get("password")
+        user = authenticate(request, username=username, password=password)
+        if user is not None:
+            if hasattr(user, "student"):
+                # Redirect to student dashboard
+                login(request, user)
+                return redirect("student_dashboard")
+
+            elif hasattr(user, "lecturer"):
+                # Redirect to lecturer dashboard
+                login(request, user)
+                return redirect("lecturer_dashboard")
+           
+            else:
+                messages.error(request, "Your account has no assigned role.")
+            
+        else:
+            messages.error(request, "Invalid username or password.")
+    return render(request, "auth/login.html")
+
+@login_required
+def student_dashboard(request):
+    if not hasattr(request.user, "student"):
+        return redirect("login")
+    return render(request, "student/dashboard.html")
+
+@login_required
+def lecturer_dashboard(request):
+    if not hasattr(request.user, "lecturer"):
+        return redirect("login")
+    return render(request, "lecturer/dashboard.html")
+
+@login_required
+def logout_view(request):
+    if request.method == 'POST':
+        logout(request)
+        return redirect("login")
+    return redirect("login")

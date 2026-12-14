@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}Student Dashboard{% endblock %}
+
+{% block content %}
+
+<h1>Student Dashboard</h1>
+
+<p>Welcome, {{ user.username }}!</p>
+
+<h3>Welcome to Consultation Booking System</h3>
+
+<p>You are logged in as a Student.</p>
+
+<h3>Student Menu</h3>
+
+<ul>
+    <li>View Available Consultation Slots</li>
+    <li>My Bookings</li>
+    <li>Cancel Booking</li>
+</ul>
+
+{% endblock %}
