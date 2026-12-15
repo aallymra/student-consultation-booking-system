@@ -4,21 +4,74 @@
 
 {% block content %}
 
-<h1>Lecturer Dashboard</h1>
+<!-- Welcome Section -->
+<section class="lecturer-welcome">
+    <h1>Welcome back, {{ user.get_full_name|default:user.username }}!</h1>
+    <p>Review student requests, prepare for consultations, and manage your availability.</p>
+</section>
 
-<p>Welcome, {{ user.username }}!</p>
+<!-- Summary Cards -->
+<section class="lecturer-summary">
 
-<h3>Welcome to Consultation Booking System</h3>
+    <div class="lecturer-summary-card pending">
+        <p>Pending Requests</p>
+        <h2>—</h2>
+        <span>Awaiting your review</span>
+    </div>
 
-<p>You are logged in as a Lecturer.</p>
+    <div class="lecturer-summary-card upcoming">
+        <p>Upcoming Consultations</p>
+        <h2>—</h2>
+        <span>Confirmed this week</span>
+    </div>
 
-<h3>Lecturer Menu</h3>
+    <div class="lecturer-summary-card availability">
+        <p>Days with Availability</p>
+        <h2>—</h2>
+        <span>Manage your schedule</span>
+    </div>
 
-<ul>
-    <li>Create Consultation Slots</li>
-    <li>View Booking Requests</li>
-    <li>Approve Booking</li>
-    <li>Reject Booking</li>
-</ul>
+</section>
+
+<!-- Main Dashboard Content -->
+<section class="lecturer-dashboard-grid">
+
+    <!-- Booking Requests -->
+    <div class="lecturer-panel">
+        <div class="lecturer-panel-header">
+            <h2>Pending Booking Requests</h2>
+            <span>Awaiting review</span>
+        </div>
+
+        <div class="lecturer-empty-state">
+            <p>Booking requests will appear here.</p>
+        </div>
+    </div>
+
+    <!-- Next Consultation -->
+    <div class="lecturer-panel">
+        <div class="lecturer-panel-header">
+            <h2>Next Consultation</h2>
+            <span>Upcoming session</span>
+        </div>
+
+        <div class="lecturer-empty-state">
+            <p>No upcoming consultation available.</p>
+        </div>
+    </div>
+
+</section>
+
+<!-- Weekly Availability -->
+<section class="lecturer-panel lecturer-weekly">
+    <div class="lecturer-panel-header">
+        <h2>My Weekly Availability</h2>
+        <span>Manage your schedule</span>
+    </div>
+
+    <div class="lecturer-empty-state">
+        <p>Your consultation availability will appear here.</p>
+    </div>
+</section>
 
 {% endblock %}
