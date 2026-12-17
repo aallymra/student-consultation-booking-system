@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block title %}My Bookings{% endblock %}
+
+{% block content %}
+
+<section class="my-bookings-page">
+
+    <div class="my-bookings-heading">
+        <h1>My Bookings</h1>
+        <p>View your consultation requests and approved meeting details.</p>
+    </div>
+
+    <div class="booking-tabs">
+        <button class="booking-tab active" data-filter="All">All ({{ my_bookings|length }})</button>
+        <button class="booking-tab" data-filter="Pending">Pending</button>
+        <button class="booking-tab" data-filter="Approved">Approved</button>
+        <button class="booking-tab" data-filter="Rejected">Rejected</button>
+    </div>
+
+    <div class="my-bookings-layout">
+
+        <div class="booking-list">
+
+            {% for booking in my_bookings %}
+
+            <article class="booking-row"
+                     data-status="{{ booking.status }}"
+                     data-id="{{ booking.id }}">
+
+                <div class="booking-row__date">
+                    <strong>{{ booking.slot.consultation_date|date:"D, d M Y" }}</strong>
+                    <span>
+                        {{ booking.slot.start_time|date:"h:i A" }} –
+                        {{ booking.slot.end_time|date:"h:i A" }}
+                    </span>
+                </div>
+
+                <div class="booking-row__lecturer">
+                    <strong>
+                        {{ booking.slot.lecturer.user.get_full_name|default:booking.slot.lecturer.user.username }}
+                    </strong>
+                    <span>{{ booking.consultation_type }}</span>
+                </div>
+
+                <div class="booking-row__status">
+                    <span class="status-badge status-{{ booking.status|lower }}">
+                        {{ booking.status }}
+                    </span>
+                </div>
+
+                <div class="booking-row__actions">
+                    <button type="button"
+                            class="view-booking"
+                            data-id="{{ booking.id }}">
+                        View Details
+                    </button>
+
+                    {% if booking.status == "Pending" or booking.status == "Approved" %}
+                    <form method="POST"
+                          action="{% url 'cancel_consultation' booking.id %}"
+                          onsubmit="return confirm('Are you sure you want to cancel this booking?');">
+                        {% csrf_token %}
+                        <button type="submit" class="cancel-booking">
+                            Cancel
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+
+                <div class="booking-data"
+                     id="booking-data-{{ booking.id }}"
+                     hidden
+                     data-student="{{ booking.student.user.get_full_name|default:booking.student.user.username }}"
+                     data-student-id="{{ booking.student.student_id }}"
+                     data-lecturer="{{ booking.slot.lecturer.user.get_full_name|default:booking.slot.lecturer.user.username }}"
+                     data-date="{{ booking.slot.consultation_date|date:'D, d M Y' }}"
+                     data-start="{{ booking.slot.start_time|date:'h:i A' }}"
+                     data-end="{{ booking.slot.end_time|date:'h:i A' }}"
+                     data-type="{{ booking.consultation_type }}"
+                     data-purpose="{{ booking.purpose }}"
+                     data-notes="{{ booking.notes|default:'No additional notes' }}"
+                     data-status="{{ booking.status }}"
+                     data-link="{{ booking.meeting_link }}"
+                     data-location="{{ booking.location }}">
+                </div>
+
+            </article>
+
+            {% empty %}
+
+            <div class="booking-empty">
+                <strong>No bookings yet.</strong>
+                <p>Your consultation requests will appear here.</p>
+            </div>
+
+            {% endfor %}
+
+        </div>
+
+        <aside class="booking-details-panel">
+
+            <h2>Booking Details</h2>
+
+            <div id="booking-details-content">
+                <p class="booking-details-placeholder">
+                    Select a booking to view its details.
+                </p>
+            </div>
+
+        </aside>
+
+    </div>
+
+</section>
+
+{% endblock %}
+
+{% block extra_scripts %}
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const tabs = document.querySelectorAll(".booking-tab");
+    const rows = document.querySelectorAll(".booking-row");
+    const detailContent = document.getElementById("booking-details-content");
+
+    function showBooking(id) {
+
+        const data = document.getElementById("booking-data-" + id);
+
+        if (!data) return;
+
+        const status = data.dataset.status;
+
+        let consultationDetails = "";
+
+        if (data.dataset.type === "Online") {
+            consultationDetails = `
+                <h4>Consultation Details</h4>
+                <p>${data.dataset.link
+                    ? `<a href="${data.dataset.link}" target="_blank" rel="noopener">Join Meeting</a>`
+                    : "Meeting link will be available after lecturer approval."}</p>
+            `;
+        } else {
+            consultationDetails = `
+                <h4>Consultation Location</h4>
+                <p>${data.dataset.location || "Location will be provided by the lecturer."}</p>
+            `;
+        }
+
+        detailContent.innerHTML = `
+            <span class="status-badge status-${status.toLowerCase()}">
+                ${status}
+            </span>
+
+            <h4>Student</h4>
+            <p>${data.dataset.student}</p>
+            <p>${data.dataset.studentId}</p>
+
+            <h4>Lecturer</h4>
+            <p>${data.dataset.lecturer}</p>
+
+            <h4>Date & Time</h4>
+            <p>${data.dataset.date}</p>
+            <p>${data.dataset.start} – ${data.dataset.end}</p>
+
+            <h4>Consultation Type</h4>
+            <p>${data.dataset.type}</p>
+
+            <h4>Purpose</h4>
+            <p>${data.dataset.purpose}</p>
+
+            <h4>Additional Notes</h4>
+            <p>${data.dataset.notes}</p>
+
+            ${consultationDetails}
+        `;
+
+        rows.forEach(row => row.classList.remove("selected"));
+        document.querySelector(`.booking-row[data-id="${id}"]`)
+            ?.classList.add("selected");
+    }
+
+    rows.forEach(row => {
+        row.querySelector(".view-booking").addEventListener("click", function () {
+            showBooking(this.dataset.id);
+        });
+    });
+
+    tabs.forEach(tab => {
+
+        tab.addEventListener("click", function () {
+
+            tabs.forEach(item => item.classList.remove("active"));
+            this.classList.add("active");
+
+            const filter = this.dataset.filter;
+
+            rows.forEach(row => {
+                row.style.display =
+                    filter === "All" || row.dataset.status === filter
+                    ? "grid"
+                    : "none";
+            });
+
+        });
+
+    });
+
+    if (rows.length > 0) {
+        showBooking(rows[0].dataset.id);
+    }
+
+});
+</script>
+
+{% endblock %}

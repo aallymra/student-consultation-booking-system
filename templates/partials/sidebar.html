@@ -21,14 +21,18 @@
                         <img src="{% static 'images/home-icon.svg' %}" alt="">
                         <span>Dashboard</span>
                     </a>
-                    <span class="sidebar-link">
-                        <img src="{% static 'images/sidebar-search-icon.svg' %}" alt="">
-                        <span>View Available Slots</span>
-                    </span>
-                    <span class="sidebar-link">
+                    <a class="sidebar-link{% if request.resolver_match.url_name == 'available_slots' %} is-active{% endif %}"
+                        href="{% url 'available_slots' %}"
+                        {% if request.resolver_match.url_name == 'available_slots' %}aria-current="page"{% endif %}>
+                    <img src="{% static 'images/sidebar-search-icon.svg' %}" alt="">
+                    <span>View Available Slots</span>
+                    </a>
+                        <a class="sidebar-link{% if request.resolver_match.url_name == 'my_bookings' %} is-active{% endif %}"
+                        href="{% url 'my_bookings' %}"
+                        {% if request.resolver_match.url_name == 'my_bookings' %}aria-current="page"{% endif %}>
                         <img src="{% static 'images/calendar-icon.svg' %}" alt="">
                         <span>My Bookings</span>
-                    </span>
+                    </a>
                 </nav>
                 <p class="sidebar-footer">SCBS&nbsp; / &nbsp;Student</p>
             {% elif user.lecturer %}

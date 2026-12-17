@@ -84,22 +84,27 @@ a {
     flex-direction: column;
     align-items: stretch;
     justify-content: stretch;
-    background: #8096b4;
+    width: 100%;
+    min-height: 100vh;
+    margin: 0;
     padding: 0;
+    background: #8096b4;
 }
 
 .login-screen {
     display: grid;
     place-items: center;
-    min-height: 100vh;
     width: 100%;
-    padding: 40px 20px;
+    min-height: 100vh;
+    margin: 0;
+    padding: 20px;
 
     background-image: url("../images/login-background.png");
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
 }
+
 
 .login-card {
     display: flex;
@@ -993,4 +998,649 @@ overflow-wrap: break-word;
     align-items: flex-start;
     flex-direction: column;
 }
+}
+
+/* FIX: Full-screen Login Layout */
+
+html,
+body {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+.app-shell--auth {
+    display: block;
+    width: 100%;
+    min-height: 100vh;
+    margin: 0;
+    padding: 0;
+}
+
+.app-shell--auth .app-main {
+    width: 100%;
+    min-height: 100vh;
+    margin: 0;
+    padding: 0;
+}
+
+.page-content--auth {
+    width: 100%;
+    min-height: 100vh;
+    margin: 0;
+    padding: 0;
+}
+
+.login-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+
+    display: grid;
+    place-items: center;
+
+    width: 100vw;
+    height: 100vh;
+    min-height: 100dvh;
+
+    margin: 0;
+    padding: 20px;
+    box-sizing: border-box;
+
+    background-image: url("../images/login-background.png");
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+body:has(.login-screen) {
+    overflow: hidden;
+}
+/* ===== Available Consultation Slots ===== */
+
+.booking-page {
+    max-width: 1180px;
+    margin: 0 auto;
+}
+
+.booking-page__heading {
+    margin-bottom: 24px;
+}
+
+.booking-page__heading > a {
+    display: inline-block;
+    margin-bottom: 12px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.booking-page__heading h1 {
+    margin-bottom: 6px;
+}
+
+.booking-page__heading p {
+    margin: 0;
+    color: var(--muted);
+}
+
+.lecturer-selector {
+    display: grid;
+    max-width: 350px;
+    gap: 8px;
+    margin-bottom: 20px;
+}
+
+.lecturer-selector label {
+    font-weight: 600;
+}
+
+.lecturer-selector select {
+    width: 100%;
+}
+
+.selected-lecturer {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 32px;
+    padding: 18px;
+    border-radius: 12px;
+    background: #e5f5f3;
+}
+
+.selected-lecturer__avatar {
+    display: grid;
+    width: 76px;
+    height: 76px;
+    flex-shrink: 0;
+    place-items: center;
+    border-radius: 10px;
+    background: #c4e9e3;
+    color: var(--teal);
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.selected-lecturer h2 {
+    margin: 0 0 5px;
+    font-size: 19px;
+}
+
+.selected-lecturer p {
+    margin: 0 0 5px;
+    color: var(--muted);
+}
+
+.selected-lecturer span {
+    color: var(--teal);
+    font-size: 13px;
+}
+
+.booking-layout {
+    display: grid;
+    grid-template-columns: minmax(280px, 0.9fr) minmax(320px, 1.1fr);
+    gap: 36px;
+}
+
+.calendar-panel h2,
+.slots-panel h2 {
+    margin: 0 0 18px;
+    font-size: 19px;
+}
+
+.calendar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 15px;
+}
+
+.calendar-header h3 {
+    margin: 0;
+    font-size: 16px;
+}
+
+.calendar-header button {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+}
+
+.calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 7px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.calendar-grid > span {
+    padding: 8px 0;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+}
+
+.calendar-day {
+    display: grid;
+    min-width: 0;
+    aspect-ratio: 1;
+    place-items: center;
+    border-radius: 50%;
+    background: transparent !important;
+    color: var(--ink) !important;
+    cursor: pointer;
+}
+
+.calendar-day:hover {
+    background: #e5f5f3 !important;
+}
+
+.calendar-day--available {
+    border: 2px solid var(--teal);
+    font-weight: 700;
+}
+
+.calendar-day--selected {
+    background: var(--teal) !important;
+    color: #ffffff !important;
+}
+
+.calendar-day--past {
+    color: #aab2bf !important;
+    cursor: not-allowed;
+}
+
+.calendar-day:disabled {
+    opacity: 0.6;
+}
+
+.calendar-day--empty {
+    pointer-events: none;
+}
+
+.time-slot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: #ffffff;
+}
+
+.time-slot span {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.time-slot a {
+    padding: 9px 20px;
+    border-radius: 7px;
+    background: var(--teal);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.time-slot a:hover {
+    background: #006f68;
+}
+
+.empty-slots {
+    padding: 20px;
+    border-radius: 9px;
+    background: var(--surface-muted);
+    color: var(--muted);
+    text-align: center;
+}
+
+@media (max-width: 760px) {
+    .booking-layout {
+        grid-template-columns: 1fr;
+        gap: 28px;
+    }
+}
+
+/* ===== My Bookings Interface ===== */
+
+.my-bookings-page {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.my-bookings-heading {
+    margin-bottom: 20px;
+}
+
+.my-bookings-heading h1 {
+    margin-bottom: 5px;
+}
+
+.my-bookings-heading p {
+    margin: 0;
+    color: var(--muted);
+}
+
+.booking-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+}
+
+.booking-tab {
+    min-width: 110px;
+    padding: 12px 18px;
+    border: 1px solid var(--border);
+    border-radius: 7px 7px 0 0;
+    background: white !important;
+    color: var(--teal) !important;
+    cursor: pointer;
+}
+
+.booking-tab.active {
+    background: var(--teal) !important;
+    color: white !important;
+}
+
+.my-bookings-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(250px, 0.9fr);
+    gap: 18px;
+    align-items: start;
+}
+
+.booking-list {
+    display: grid;
+    gap: 10px;
+}
+
+.booking-row {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr 0.7fr 0.8fr;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 14px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: white;
+}
+
+.booking-row.selected {
+    background: #edf8f5;
+    border-color: var(--teal);
+}
+
+.booking-row__date,
+.booking-row__lecturer,
+.booking-row__status,
+.booking-row__actions {
+    display: grid;
+    gap: 5px;
+}
+
+.booking-row__date strong,
+.booking-row__lecturer strong {
+    font-size: 13px;
+}
+
+.booking-row__date span,
+.booking-row__lecturer span {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.status-badge {
+    display: inline-block;
+    width: fit-content;
+    padding: 5px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.status-pending {
+    background: #fff1ce;
+    color: #966400;
+}
+
+.status-approved {
+    background: #dff3e9;
+    color: #16734d;
+}
+
+.status-rejected {
+    background: #fde5e7;
+    color: #b42335;
+}
+
+.status-cancelled {
+    background: #edf0f4;
+    color: #596579;
+}
+
+.status-completed {
+    background: #e5e9fb;
+    color: #394b9b;
+}
+
+.booking-row__actions {
+    justify-items: start;
+}
+
+.view-booking,
+.cancel-booking {
+    padding: 0 !important;
+    background: transparent !important;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.view-booking {
+    color: var(--teal) !important;
+}
+
+.cancel-booking {
+    color: #b42335 !important;
+}
+
+.booking-row__actions form {
+    margin: 0;
+}
+
+.booking-details-panel {
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: white;
+}
+
+.booking-details-panel h2 {
+    margin: 0 0 20px;
+    font-size: 19px;
+}
+
+.booking-details-panel {
+    padding: 18px;
+    align-self: start;
+    max-height: 650px;
+    overflow-y: auto;
+}
+
+.booking-details-panel h2 {
+    margin: 0 0 14px;
+    font-size: 19px;
+}
+
+.booking-details-panel h4 {
+    margin: 12px 0 3px;
+    font-size: 13px;
+    line-height: 1.3;
+}
+
+.booking-details-panel p {
+    margin: 2px 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+.booking-details-panel .status-badge {
+    margin-bottom: 4px;
+}
+
+/* ===== FIX: Compact My Booking Details ===== */
+
+.booking-details-panel {
+    padding: 18px !important;
+    max-height: 550px !important;
+    overflow-y: auto !important;
+    align-self: start !important;
+}
+
+.booking-details-panel h2 {
+    margin: 0 0 12px !important;
+    font-size: 20px !important;
+}
+
+.booking-details-panel h4 {
+    margin: 10px 0 3px !important;
+    padding: 0 !important;
+    font-size: 14px !important;
+    line-height: 1.3 !important;
+}
+
+.booking-details-panel p {
+    margin: 2px 0 !important;
+    padding: 0 !important;
+    font-size: 13px !important;
+    line-height: 1.4 !important;
+}
+
+.booking-details-panel .status-badge {
+    margin: 0 0 5px !important;
+    padding: 5px 10px !important;
+}
+
+.student-dashboard:has(form) {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.student-dashboard:has(form) .student-dashboard__welcome {
+    margin-bottom: 20px;
+}
+
+.student-dashboard:has(form) .student-summary-card {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-bottom: 24px;
+    padding: 22px;
+    border: none;
+    border-radius: 12px;
+    background: #e5f5f3;
+}
+
+.student-dashboard:has(form) .student-summary-card h2 {
+    margin: 0 0 8px;
+    font-size: 19px;
+}
+
+.student-dashboard:has(form) .student-summary-card p {
+    margin: 0;
+    font-size: 14px;
+}
+
+.student-dashboard:has(form) > form {
+    display: grid;
+    gap: 18px;
+    width: 100%;
+    max-width: 100%;
+}
+
+.student-dashboard:has(form) > form > div {
+    display: grid;
+    gap: 8px;
+}
+
+.student-dashboard:has(form) > form label {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.student-dashboard:has(form) > form input,
+.student-dashboard:has(form) > form textarea,
+.student-dashboard:has(form) > form select {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 13px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #ffffff;
+    font-family: inherit;
+    font-size: 14px;
+}
+
+.student-dashboard:has(form) > form textarea {
+    min-height: 110px;
+    resize: vertical;
+}
+
+.student-dashboard:has(form) > form input:focus,
+.student-dashboard:has(form) > form textarea:focus,
+.student-dashboard:has(form) > form select:focus {
+    outline: none;
+    border-color: var(--teal);
+    box-shadow: 0 0 0 3px rgba(0, 137, 125, 0.12);
+}
+
+.student-dashboard:has(form) > form button {
+    width: 220px;
+    min-height: 44px;
+    border-radius: 8px;
+    background: var(--teal);
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.student-dashboard:has(form) > form button:hover {
+    background: #006f68;
+}
+
+@media (max-width: 600px) {
+    .student-dashboard:has(form) > form button {
+        width: 100%;
+    }
+}
+
+
+.request-consultation-page {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.request-consultation-page .student-summary-card {
+    background: #e5f5f3;
+    border: none;
+    border-radius: 12px;
+    padding: 24px;
+    margin: 25px 0;
+}
+
+.request-consultation-page .consultation-form {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: 100%;
+}
+
+.request-consultation-page .consultation-form > div {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+}
+
+.request-consultation-page .consultation-form label {
+    font-size: 15px;
+    font-weight: 600;
+    color: #172b4d;
+}
+
+.request-consultation-page .consultation-form input,
+.request-consultation-page .consultation-form textarea,
+.request-consultation-page .consultation-form select {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 14px;
+    border: 1px solid #d9dfe5;
+    border-radius: 8px;
+    background: white;
+    font-size: 14px;
+    font-family: inherit;
+}
+
+.request-consultation-page .consultation-form textarea {
+    min-height: 110px;
+    resize: vertical;
+}
+
+.request-consultation-page .consultation-form button {
+    width: 220px;
+    padding: 13px 20px;
+    border: none;
+    border-radius: 8px;
+    background: #008b80;
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
 }

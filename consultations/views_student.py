@@ -1,0 +1,186 @@
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.utils import timezone
+from django.db.models import Exists, OuterRef
+from django.contrib import messages
+
+from .models import ConsultationSlot, Booking, Lecturer
+
+
+@login_required
+def view_available_slots(request):
+
+    if not hasattr(request.user, "student"):
+        return redirect("login")
+
+    today = timezone.localdate()
+
+    lecturers = Lecturer.objects.select_related(
+        "user"
+    ).all()
+
+    selected_lecturer_id = request.GET.get("lecturer")
+
+    selected_lecturer = None
+
+    if selected_lecturer_id:
+        selected_lecturer = get_object_or_404(
+            Lecturer,
+            id=selected_lecturer_id
+        )
+    elif lecturers.exists():
+        selected_lecturer = lecturers.first()
+
+    active_bookings = Booking.objects.filter(
+        slot=OuterRef("pk"),
+        status__in=["Pending", "Approved"]
+    )
+
+    available_slots = ConsultationSlot.objects.annotate(
+        is_booked=Exists(active_bookings)
+    ).filter(
+        consultation_date__gte=today,
+        is_booked=False
+    )
+
+    if selected_lecturer:
+        available_slots = available_slots.filter(
+            lecturer=selected_lecturer
+        )
+    else:
+        available_slots = available_slots.none()
+
+    available_slots = available_slots.select_related(
+        "lecturer",
+        "lecturer__user"
+    ).order_by(
+        "consultation_date",
+        "start_time"
+    )
+
+    context = {
+        "lecturers": lecturers,
+        "selected_lecturer": selected_lecturer,
+        "available_slots": available_slots,
+    }
+
+    return render(
+        request,
+        "student/available_slots.html",
+        context
+    )
+
+@login_required
+def request_consultation(request, slot_id):
+
+    if not hasattr(request.user, "student"):
+        return redirect("login")
+
+    slot = get_object_or_404(
+        ConsultationSlot,
+        id=slot_id
+    )
+
+    if slot.consultation_date < timezone.localdate():
+        messages.error(
+            request,
+            "This consultation slot has already passed."
+        )
+        return redirect("available_slots")
+
+    if request.method == "POST":
+
+        purpose = request.POST.get("purpose", "").strip()
+        notes = request.POST.get("notes", "").strip()
+        consultation_type = request.POST.get("consultation_type")
+
+        if not purpose:
+            messages.error(request, "Please enter the consultation purpose.")
+            return redirect("available_slots")
+
+        if consultation_type not in ["Online", "Face-to-face"]:
+            messages.error(request, "Invalid consultation type.")
+            return redirect("available_slots")
+
+        existing_booking = Booking.objects.filter(
+            slot=slot,
+            status__in=["Pending", "Approved"]
+        ).exists()
+
+        if existing_booking:
+            messages.error(request, "This slot is no longer available.")
+            return redirect("available_slots")
+
+        Booking.objects.create(
+            student=request.user.student,
+            slot=slot,
+            purpose=purpose,
+            notes=notes,
+            consultation_type=consultation_type
+        )
+
+        messages.success(request, "Consultation request submitted successfully!")
+        return redirect("available_slots")
+
+    return render(
+        request,
+        "student/request_consultation.html",
+        {"slot": slot}
+    )
+
+@login_required
+def view_my_bookings(request):
+
+    if not hasattr(request.user, "student"):
+        return redirect("login")
+
+    my_bookings = Booking.objects.filter(
+        student=request.user.student
+    ).select_related(
+        "slot",
+        "slot__lecturer",
+        "slot__lecturer__user"
+    ).order_by("-booking_date")
+
+    context = {
+        "my_bookings": my_bookings
+    }
+
+    return render(
+        request,
+        "student/my_bookings.html",
+        context
+    )
+
+@login_required
+def cancel_consultation(request, booking_id):
+
+    if not hasattr(request.user, "student"):
+        return redirect("login")
+
+    if request.method == "POST":
+
+        booking = get_object_or_404(
+            Booking,
+            id=booking_id,
+            student=request.user.student
+        )
+
+        if booking.status not in ["Pending", "Approved"]:
+            messages.error(
+                request,
+                "This booking cannot be cancelled."
+            )
+            return redirect("my_bookings")
+
+        booking.status = "Cancelled"
+        booking.save()
+
+        messages.success(
+            request,
+            "Consultation booking cancelled successfully!"
+        )
+
+        return redirect("my_bookings")
+
+    return redirect("my_bookings")

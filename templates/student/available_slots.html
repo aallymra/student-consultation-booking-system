@@ -1,0 +1,236 @@
+{% extends "base.html" %}
+
+{% block title %}Available Consultation Slots{% endblock %}
+
+{% block content %}
+
+<section class="booking-page">
+
+    <div class="booking-page__heading">
+        <a href="{% url 'student_dashboard' %}">‹ Dashboard</a>
+        <h1>Available Consultation Slots</h1>
+        <p>View availability and request a consultation with your selected lecturer.</p>
+    </div>
+
+    <form method="GET" class="lecturer-selector">
+        <label for="lecturer">Select Lecturer</label>
+
+        <select name="lecturer" id="lecturer" onchange="this.form.submit()">
+            {% for lecturer in lecturers %}
+                <option value="{{ lecturer.id }}"
+                    {% if selected_lecturer.id == lecturer.id %}selected{% endif %}>
+                    {{ lecturer.user.get_full_name|default:lecturer.user.username }}
+                </option>
+            {% endfor %}
+        </select>
+    </form>
+
+    {% if selected_lecturer %}
+
+    <div class="selected-lecturer">
+        <div class="selected-lecturer__avatar">
+            {{ selected_lecturer.user.first_name|first|upper }}
+        </div>
+
+        <div>
+            <h2>{{ selected_lecturer.user.get_full_name|default:selected_lecturer.user.username }}</h2>
+            <p>Lecturer, School of Computing</p>
+            <span>Available Consultation Sessions</span>
+        </div>
+    </div>
+
+    <div class="booking-layout">
+
+        <section class="calendar-panel">
+            <h2>Select a Date</h2>
+
+            <div class="calendar-header">
+                <button type="button" id="prev-month">‹</button>
+                <h3 id="calendar-month"></h3>
+                <button type="button" id="next-month">›</button>
+            </div>
+
+            <div class="calendar-grid" id="calendar">
+                <span>Sun</span>
+                <span>Mon</span>
+                <span>Tue</span>
+                <span>Wed</span>
+                <span>Thu</span>
+                <span>Fri</span>
+                <span>Sat</span>
+            </div>
+        </section>
+
+        <section class="slots-panel">
+            <h2 id="selected-date-heading">Available Slots</h2>
+
+            <div id="slots-list">
+
+                {% for slot in available_slots %}
+
+                <article class="time-slot"
+                    data-date="{{ slot.consultation_date|date:'Y-m-d' }}">
+
+                    <span>
+                        {{ slot.start_time|date:"h:i A" }} –
+                        {{ slot.end_time|date:"h:i A" }}
+                    </span>
+
+                    <a href="{% url 'request_consultation' slot.id %}">
+                        Request
+                    </a>
+
+                </article>
+
+                {% empty %}
+
+                <p class="empty-slots">
+                    No available consultation slots.
+                </p>
+
+                {% endfor %}
+
+            </div>
+        </section>
+
+    </div>
+
+    {% else %}
+
+    <div class="empty-slots">
+        No lecturers are available at the moment.
+    </div>
+
+    {% endif %}
+
+</section>
+
+{% endblock %}
+
+{% block extra_scripts %}
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const calendar = document.getElementById("calendar");
+
+    if (!calendar) return;
+
+    const monthHeading = document.getElementById("calendar-month");
+    const selectedDateHeading = document.getElementById("selected-date-heading");
+    const slots = document.querySelectorAll(".time-slot");
+
+    const availableDates = new Set(
+        Array.from(slots).map(slot => slot.dataset.date)
+    );
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    let currentMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    let selectedDate = null;
+
+    function renderCalendar() {
+
+        calendar.querySelectorAll(".calendar-day").forEach(day => day.remove());
+
+        const year = currentMonth.getFullYear();
+        const month = currentMonth.getMonth();
+
+        monthHeading.textContent = currentMonth.toLocaleDateString("en-US", {
+            month: "long",
+            year: "numeric"
+        });
+
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+        for (let i = 0; i < firstDay; i++) {
+            const empty = document.createElement("span");
+            empty.className = "calendar-day calendar-day--empty";
+            calendar.appendChild(empty);
+        }
+
+        for (let day = 1; day <= daysInMonth; day++) {
+
+            const date = new Date(year, month, day);
+            const dateString =
+                `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "calendar-day";
+            button.textContent = day;
+
+            if (date < today) {
+                button.disabled = true;
+                button.classList.add("calendar-day--past");
+            }
+
+            if (availableDates.has(dateString)) {
+                button.classList.add("calendar-day--available");
+            }
+
+            if (selectedDate === dateString) {
+                button.classList.add("calendar-day--selected");
+            }
+
+            button.addEventListener("click", function () {
+
+                selectedDate = dateString;
+
+                selectedDateHeading.textContent =
+                    "Available Slots — " +
+                    date.toLocaleDateString("en-US", {
+                        weekday: "short",
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric"
+                    });
+
+                let count = 0;
+
+                slots.forEach(slot => {
+                    const visible = slot.dataset.date === selectedDate;
+                    slot.style.display = visible ? "flex" : "none";
+
+                    if (visible) count++;
+                });
+
+                let emptyMessage = document.getElementById("no-date-slots");
+
+                if (!emptyMessage) {
+                    emptyMessage = document.createElement("p");
+                    emptyMessage.id = "no-date-slots";
+                    emptyMessage.className = "empty-slots";
+                    emptyMessage.textContent = "No available slots for this date.";
+                    document.getElementById("slots-list").appendChild(emptyMessage);
+                }
+
+                emptyMessage.style.display = count === 0 ? "block" : "none";
+
+                renderCalendar();
+            });
+
+            calendar.appendChild(button);
+        }
+    }
+
+    document.getElementById("prev-month").addEventListener("click", function () {
+        currentMonth.setMonth(currentMonth.getMonth() - 1);
+        renderCalendar();
+    });
+
+    document.getElementById("next-month").addEventListener("click", function () {
+        currentMonth.setMonth(currentMonth.getMonth() + 1);
+        renderCalendar();
+    });
+
+    slots.forEach(slot => slot.style.display = "none");
+
+    renderCalendar();
+
+});
+</script>
+
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}Request Consultation{% endblock %}
+
+{% block content %}
+
+<section class="student-dashboard request-consultation-page">
+
+    <div class="student-dashboard__welcome">
+        <h1>Request Consultation</h1>
+        <p>Submit your consultation request to the selected lecturer.</p>
+    </div>
+
+    <article class="student-summary-card">
+
+        <h2>Consultation Details</h2>
+
+        <p>
+            <strong>Lecturer:</strong>
+            {{ slot.lecturer.user.get_full_name|default:slot.lecturer.user.username }}
+        </p>
+
+        <p>
+            <strong>Date:</strong>
+            {{ slot.consultation_date|date:"d M Y" }}
+        </p>
+
+        <p>
+            <strong>Start Time:</strong>
+            {{ slot.start_time|date:"h:i A" }}
+        </p>
+
+        <p>
+            <strong>End Time:</strong>
+            {{ slot.end_time|date:"h:i A" }}
+        </p>
+
+    </article>
+
+    <form method="POST" class="consultation-form">
+        {% csrf_token %}
+
+        <div>
+            <label for="purpose">Consultation Purpose</label>
+            <input
+                type="text"
+                id="purpose"
+                name="purpose"
+                maxlength="200"
+                placeholder="Enter your consultation purpose"
+                required
+            >
+        </div>
+
+        <div>
+            <label for="notes">Additional Notes</label>
+            <textarea
+                id="notes"
+                name="notes"
+                maxlength="500"
+                placeholder="Enter additional information (optional)"
+            ></textarea>
+        </div>
+
+        <div>
+            <label for="consultation_type">Consultation Type</label>
+
+            <select id="consultation_type" name="consultation_type" required>
+                <option value="Online">Online</option>
+                <option value="Face-to-face">Face-to-face</option>
+            </select>
+        </div>
+
+        <button type="submit">Submit Request</button>
+
+    </form>
+
+</section>
+
+{% endblock %}
