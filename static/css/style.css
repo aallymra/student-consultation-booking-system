@@ -1644,3 +1644,281 @@ body:has(.login-screen) {
     font-weight: 600;
     cursor: pointer;
 }
+
+/* =====================================
+   UPCOMING CONSULTATIONS - FIGMA MATCH
+===================================== */
+
+.upcoming-page {
+    width: 100%;
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+.upcoming-header {
+    margin: 0 0 16px;
+    text-align: left;
+}
+
+.upcoming-header h1 {
+    font-size: 30px;
+    font-weight: 700;
+    color: var(--navy);
+    margin: 0 0 8px;
+}
+
+.upcoming-header p {
+    font-size: 15px;
+    color: var(--muted);
+    margin: 0;
+}
+
+.upcoming-content {
+    width: 100%;
+}
+
+.approved-heading {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--navy);
+    margin: 0 0 8px;
+}
+
+.upcoming-content > .consultation-details-card {
+    width: 100%;
+    margin: 0;
+    padding: 14px;
+    overflow: hidden;
+}
+
+.consultation-table {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow-x: auto;
+}
+
+.consultation-table-header,
+.consultation-table-row {
+    display: grid;
+    grid-template-columns: 1.15fr 1.15fr 0.7fr 1.25fr 0.7fr 1.1fr;
+    column-gap: 10px;
+    align-items: center;
+    min-width: 760px;
+    padding: 9px 12px;
+    box-sizing: border-box;
+}
+
+.consultation-table-header {
+    background: var(--surface-muted);
+    border-bottom: 1px solid var(--border);
+    color: var(--navy);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.consultation-table-row {
+    min-height: 74px;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.consultation-table-row:last-child {
+    border-bottom: 0;
+}
+
+.consultation-table-row > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.consultation-table-row strong {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--navy);
+}
+
+.consultation-table-row small {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.consultation-no-booking {
+    display: block;
+    min-height: 46px;
+    padding: 12px;
+    text-align: center;
+    color: var(--muted);
+}
+
+.approved-status {
+    display: inline-block;
+    padding: 4px 9px;
+    border-radius: 4px;
+    background: #e1f3eb;
+    color: #23805f;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.complete-btn {
+    width: 100%;
+    min-height: 36px;
+    padding: 7px 9px;
+    background: var(--teal);
+    color: #ffffff;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.consultation-details-form {
+    width: 100%;
+    max-width: none;
+    margin: 14px 0 0;
+    padding: 14px 16px;
+    box-sizing: border-box;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--page);
+}
+
+.consultation-details-form h2 {
+    margin: 0 0 2px;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--navy);
+}
+
+.consultation-session-info {
+    margin: 0 0 10px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.consultation-details-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 14px;
+}
+
+.consultation-field,
+.consultation-notes {
+    min-width: 0;
+}
+
+.consultation-details-form label {
+    display: block;
+    margin: 0 0 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--navy);
+}
+
+.consultation-details-form input,
+.consultation-details-form textarea {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-height: 34px;
+    padding: 7px 10px;
+    box-sizing: border-box;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.consultation-details-form textarea {
+    min-height: 54px;
+    margin-top: 8px;
+    resize: vertical;
+}
+
+.consultation-details-form input:disabled,
+.consultation-details-form textarea:disabled {
+    background: var(--surface);
+    color: var(--muted);
+}
+
+.consultation-details-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 8px;
+}
+
+.save-details-btn {
+    min-height: 34px;
+    padding: 7px 18px;
+    background: var(--teal);
+    color: #ffffff;
+    border: none;
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.save-details-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.details-note {
+    margin: 0;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.upcoming-footer {
+    display: flex;
+    width: 100%;
+    margin: 12px 0 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+}
+
+.pending-requests-count {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.upcoming-footer a {
+    color: var(--teal);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+@media (max-width: 600px) {
+    .upcoming-content > .consultation-details-card {
+        padding: 10px;
+    }
+
+    .consultation-details-form {
+        padding: 12px;
+    }
+
+    .consultation-details-fields {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+    }
+
+    .consultation-details-actions {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .complete-btn {
+        min-width: 104px;
+        font-size: 11px;
+    }
+}

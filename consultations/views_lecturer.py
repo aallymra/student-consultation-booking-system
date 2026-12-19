@@ -179,11 +179,18 @@ def lecturer_upcoming_consultations(request):
         "slot__consultation_date",
         "slot__start_time"
     )
+    pending_count = Booking.objects.filter(
+        slot__lecturer=lecturer,
+        status="Pending"
+    ).count()
 
     return render(
         request,
         "lecturer/upcoming_consultations.html",
-        {"consultations": consultations}
+        {
+            "consultations": consultations,
+            "pending_count": pending_count,
+        }
     )
 @login_required
 def update_consultation_details(request, booking_id):

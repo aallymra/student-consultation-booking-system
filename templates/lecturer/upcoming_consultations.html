@@ -4,110 +4,264 @@
 
 {% block content %}
 
-<section class="student-dashboard">
+<section class="upcoming-page">
 
-    <div class="student-dashboard__welcome">
+    <!-- Page Header -->
+    <div class="upcoming-header">
         <h1>Upcoming Consultations</h1>
-        <p>View your approved student consultation sessions.</p>
+        <p>Manage confirmed sessions and provide consultation details.</p>
     </div>
 
-    <div class="student-dashboard__lecturers">
+    <div class="upcoming-content">
 
-        {% for booking in consultations %}
+        <!-- Approved Table Heading -->
+        <h3 class="approved-heading">
+            Approved ({{ consultations|length }})
+        </h3>
 
-            <article class="student-summary-card">
+        <!-- Approved Consultations Table -->
+        <div class="consultation-details-card">
 
-                <h2>
-                    {{ booking.student.user.get_full_name|default:booking.student.user.username }}
-                </h2>
+            <div class="consultation-table">
 
-                <p><strong>Student ID:</strong> {{ booking.student.student_id }}</p>
+                <!-- Table Header -->
+                <div class="consultation-table-header">
+                    <span>Student</span>
+                    <span>Date &amp; Time</span>
+                    <span>Type</span>
+                    <span>Purpose</span>
+                    <span>Status</span>
+                    <span>Actions</span>
+                </div>
 
-                <p><strong>Date:</strong> {{ booking.slot.consultation_date|date:"d M Y" }}</p>
+                {% for booking in consultations %}
 
-                <p><strong>Start Time:</strong> {{ booking.slot.start_time|date:"h:i A" }}</p>
+                <!-- Booking Row -->
+                <div class="consultation-table-row">
 
-                <p><strong>End Time:</strong> {{ booking.slot.end_time|date:"h:i A" }}</p>
+                    <div>
+                        <strong>
+                            {{ booking.student.user.get_full_name|default:booking.student.user.username }}
+                        </strong>
+                        <small>{{ booking.student.student_id }}</small>
+                    </div>
 
-                <p><strong>Consultation Type:</strong> {{ booking.consultation_type }}</p>
+                    <div>
+                        <strong>
+                            {{ booking.slot.consultation_date|date:"D, j M Y" }}
+                        </strong>
+                        <small>
+                            {{ booking.slot.start_time|time:"h:i" }}&ndash;{{ booking.slot.end_time|time:"h:i A" }}
+                        </small>
+                    </div>
 
-                <p><strong>Purpose:</strong> {{ booking.purpose }}</p>
+                    <div>{{ booking.consultation_type }}</div>
 
-                <p><strong>Status:</strong> Approved</p>
+                    <div>{{ booking.purpose }}</div>
 
-                {% if booking.consultation_type == "Online" %}
+                    <div>
+                        <span class="approved-status">Approved</span>
+                    </div>
 
-    <p><strong>Meeting Link:</strong>
-        {% if booking.meeting_link %}
-            <a href="{{ booking.meeting_link }}" target="_blank">Join Meeting</a>
-        {% else %}
-            Not provided yet.
-        {% endif %}
-    </p>
+                    <div>
+                        <form method="POST"
+                              action="{% url 'complete_consultation' booking.id %}">
+                            {% csrf_token %}
+                            <button type="submit"
+                                    class="complete-btn"
+                                    onclick="return confirm('Mark this consultation as completed?');">
+                                Mark as Completed
+                            </button>
+                        </form>
+                    </div>
 
-    <form method="POST" action="{% url 'update_consultation_details' booking.id %}">
-        {% csrf_token %}
+                </div>
 
-        <label for="meeting_link_{{ booking.id }}">Update Meeting Link:</label>
+                {% empty %}
 
-        <input
-            type="url"
-            id="meeting_link_{{ booking.id }}"
-            name="meeting_link"
-            value="{{ booking.meeting_link }}"
-            placeholder="https://meet.google.com/..."
-            required
-        >
+                <!-- Empty Table Row -->
+                <div class="consultation-table-row consultation-no-booking">
+                    <div class="no-booking-message">
+                        No approved consultations yet.
+                    </div>
+                </div>
 
-        <button type="submit">Save Meeting Link</button>
-    </form>
+                {% endfor %}
 
-{% else %}
-
-    <p><strong>Location:</strong>
-        {{ booking.location|default:"Location not provided yet." }}
-    </p>
-
-    <form method="POST" action="{% url 'update_consultation_details' booking.id %}">
-        {% csrf_token %}
-
-        <label for="location_{{ booking.id }}">Update Location:</label>
-
-        <input
-            type="text"
-            id="location_{{ booking.id }}"
-            name="location"
-            value="{{ booking.location }}"
-            placeholder="e.g. Lecturer Office, Block A"
-            required
-        >
-
-        <button type="submit">Save Location</button>
-    </form>
-
-{% endif %}
-
-                <p>
-                    <strong>Notes:</strong>
-                    {{ booking.notes|default:"No additional notes" }}
-                </p>
-<form method="POST" action="{% url 'complete_consultation' booking.id %}">
-    {% csrf_token %}
-    <button type="submit"
-            onclick="return confirm('Are you sure you want to mark this consultation as completed?');">
-        Mark as Completed
-    </button>
-</form>
-            </article>
-
-        {% empty %}
-
-            <div class="student-dashboard__lecturers-empty">
-                <strong>No upcoming consultations</strong>
-                <p>You currently have no approved consultation sessions.</p>
             </div>
 
-        {% endfor %}
+            <!-- Provide Consultation Details -->
+            <div class="consultation-details-form">
+
+                <h2>Provide Consultation Details</h2>
+
+                {% if consultations %}
+
+                    {% for booking in consultations %}
+
+                        {% if forloop.first %}
+
+                        <p class="consultation-session-info">
+                            {{ booking.student.user.get_full_name|default:booking.student.user.username }}
+                            &nbsp;&middot;&nbsp; {{ booking.slot.consultation_date|date:"D, j M Y" }}
+                            &nbsp;&middot;&nbsp; {{ booking.slot.start_time|time:"h:i" }}&ndash;{{ booking.slot.end_time|time:"h:i A" }}
+                        </p>
+
+                        <form method="POST"
+                              action="{% url 'update_consultation_details' booking.id %}">
+                            {% csrf_token %}
+
+                            <div class="consultation-details-fields">
+                                <div class="consultation-field">
+                                    <label for="meeting_link_{{ booking.id }}">
+                                        Meeting link
+                                    </label>
+
+                                    {% if booking.consultation_type == "Online" %}
+                                        <input
+                                            type="url"
+                                            id="meeting_link_{{ booking.id }}"
+                                            name="meeting_link"
+                                            value="{{ booking.meeting_link }}"
+                                            placeholder="https://meet.google.com/..."
+                                            required
+                                        >
+                                    {% else %}
+                                        <input
+                                            type="text"
+                                            id="meeting_link_{{ booking.id }}"
+                                            value="Not applicable"
+                                            disabled
+                                        >
+                                    {% endif %}
+                                </div>
+
+                                <div class="consultation-field">
+                                    <label for="location_{{ booking.id }}">
+                                        Location (for face-to-face)
+                                    </label>
+
+                                    {% if booking.consultation_type == "Face-to-face" %}
+                                        <input
+                                            type="text"
+                                            id="location_{{ booking.id }}"
+                                            name="location"
+                                            value="{{ booking.location }}"
+                                            placeholder="Lecturer office, Block A"
+                                            required
+                                        >
+                                    {% else %}
+                                        <input
+                                            type="text"
+                                            id="location_{{ booking.id }}"
+                                            value="Not applicable — online session"
+                                            disabled
+                                        >
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <div class="consultation-notes">
+                                <label for="notes_{{ booking.id }}">
+                                    Consultation notes
+                                </label>
+
+                                <textarea
+                                    id="notes_{{ booking.id }}"
+                                    rows="3"
+                                    readonly
+                                >{{ booking.notes|default:"Bring your latest proposal and questions." }}</textarea>
+                            </div>
+
+                            <div class="consultation-details-actions">
+                                <button type="submit" class="save-details-btn">
+                                    Save Consultation Details
+                                </button>
+                                <p class="details-note">
+                                    Details are visible to the student after saving.
+                                </p>
+                            </div>
+
+                        </form>
+
+                        {% endif %}
+
+                    {% endfor %}
+
+                {% else %}
+
+                    <p class="consultation-session-info">
+                        Consultation details will be available after a booking is approved.
+                    </p>
+
+                    <form>
+
+                        <div class="consultation-details-fields">
+                            <div class="consultation-field">
+                                <label for="preview_meeting_link">
+                                    Meeting link
+                                </label>
+                                <input
+                                    type="url"
+                                    id="preview_meeting_link"
+                                    placeholder="https://meet.google.com/..."
+                                    disabled
+                                >
+                            </div>
+
+                            <div class="consultation-field">
+                                <label for="preview_location">
+                                    Location (for face-to-face)
+                                </label>
+                                <input
+                                    type="text"
+                                    id="preview_location"
+                                    placeholder="Lecturer office, Block A"
+                                    disabled
+                                >
+                            </div>
+                        </div>
+
+                        <div class="consultation-notes">
+                            <label for="preview_notes">
+                                Consultation notes
+                            </label>
+                            <textarea
+                                id="preview_notes"
+                                rows="3"
+                                placeholder="Enter consultation notes..."
+                                disabled
+                            ></textarea>
+                        </div>
+
+                        <div class="consultation-details-actions">
+                            <button type="button"
+                                    class="save-details-btn"
+                                    disabled>
+                                Save Consultation Details
+                            </button>
+                            <p class="details-note">
+                                Details are visible to the student after saving.
+                            </p>
+                        </div>
+
+                    </form>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+        <!-- Footer -->
+        <div class="upcoming-footer">
+            <span class="pending-requests-count">
+                {{ pending_count }} request{{ pending_count|pluralize }} awaiting approval
+            </span>
+            <a href="{% url 'lecturer_booking_requests' %}">
+                View Booking Requests ›
+            </a>
+        </div>
 
     </div>
 
