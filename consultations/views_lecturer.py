@@ -186,20 +186,79 @@ def lecturer_booking_requests(request):
         return redirect("login")
 
     lecturer = request.user.lecturer
-
-    bookings = Booking.objects.filter(
-        slot__lecturer=lecturer,
-        status="Pending"
+    all_bookings = Booking.objects.filter(
+        slot__lecturer=lecturer
     ).select_related(
         "student",
         "student__user",
         "slot"
-    ).order_by("-booking_date")
+    )
+
+    status_counts = {
+        "All": all_bookings.count(),
+        "Pending": all_bookings.filter(status="Pending").count(),
+        "Approved": all_bookings.filter(status="Approved").count(),
+        "Rejected": all_bookings.filter(status="Rejected").count(),
+    }
+
+    active_status = request.GET.get("status", "All")
+    if active_status not in status_counts:
+        active_status = "All"
+
+    bookings = all_bookings
+    if active_status != "All":
+        bookings = bookings.filter(status=active_status)
+    bookings = bookings.order_by("-booking_date")
+
+    today = timezone.localdate()
+    week_start = today - timedelta(days=today.weekday())
+    if today.weekday() >= 5:
+        week_start += timedelta(days=7)
+    week_end = week_start + timedelta(days=4)
+    weekly_slots = list(ConsultationSlot.objects.filter(
+        lecturer=lecturer,
+        consultation_date__range=(week_start, week_end)
+    ).order_by("consultation_date", "start_time"))
+
+    weekly_availability = []
+    for day_offset in range(5):
+        day = week_start + timedelta(days=day_offset)
+        day_slots = [
+            slot for slot in weekly_slots
+            if slot.consultation_date == day
+        ]
+        weekly_availability.append({
+            "date": day,
+            "slots": day_slots,
+        })
 
     return render(
         request,
         "lecturer/booking_requests.html",
-        {"bookings": bookings}
+        {
+            "bookings": bookings,
+            "status_counts": status_counts,
+            "status_tabs": [
+                {"value": "All", "label": "All", "count": status_counts["All"]},
+                {
+                    "value": "Pending",
+                    "label": "Pending",
+                    "count": status_counts["Pending"],
+                },
+                {
+                    "value": "Approved",
+                    "label": "Approved",
+                    "count": status_counts["Approved"],
+                },
+                {
+                    "value": "Rejected",
+                    "label": "Rejected",
+                    "count": status_counts["Rejected"],
+                },
+            ],
+            "active_status": active_status,
+            "weekly_availability": weekly_availability,
+        }
     )
 
 

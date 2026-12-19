@@ -4,101 +4,128 @@
 
 {% block content %}
 
-<section class="student-dashboard">
-
-    <div class="student-dashboard__welcome">
+<section class="booking-requests-page">
+    <header class="booking-requests-heading">
         <h1>Booking Requests</h1>
-        <p>Review and manage student consultation requests.</p>
+        <p>Manage consultation requests from your students.</p>
+    </header>
+
+    <nav class="booking-status-tabs" aria-label="Filter booking requests">
+        {% for tab in status_tabs %}
+            <a class="booking-status-tab{% if active_status == tab.value %} is-active{% endif %}"
+               href="?status={{ tab.value }}"
+               {% if active_status == tab.value %}aria-current="page"{% endif %}>
+                {{ tab.label }} ({{ tab.count }})
+            </a>
+        {% endfor %}
+    </nav>
+
+    <div class="booking-requests-table-wrap">
+        <table class="booking-requests-table">
+            <thead>
+                <tr>
+                    <th scope="col">Student Name</th>
+                    <th scope="col">Date &amp; Time</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Purpose</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for booking in bookings %}
+                    <tr{% if booking.status == "Approved" %} class="is-approved"{% endif %}>
+                        <td>
+                            <strong>{{ booking.student.user.get_full_name|default:booking.student.user.username }}</strong>
+                            <small>{{ booking.student.student_id }}</small>
+                        </td>
+                        <td>
+                            <strong>{{ booking.slot.consultation_date|date:"D, j M Y" }}</strong>
+                            <small>{{ booking.slot.start_time|date:"H:i" }}–{{ booking.slot.end_time|date:"H:i A" }}</small>
+                        </td>
+                        <td>{{ booking.consultation_type }}</td>
+                        <td>{{ booking.purpose }}</td>
+                        <td>
+                            <span class="booking-request-status is-{{ booking.status|lower }}">
+                                {{ booking.status }}
+                            </span>
+                        </td>
+                        <td>
+                            {% if booking.status == "Pending" %}
+                                <div class="booking-request-actions">
+                                    <form method="POST" action="{% url 'update_booking_status' booking.id %}">
+                                        {% csrf_token %}
+                                        <button class="booking-request-approve"
+                                                type="submit"
+                                                name="status"
+                                                value="Approved">
+                                            Approve
+                                        </button>
+                                    </form>
+                                    <form method="POST" action="{% url 'update_booking_status' booking.id %}">
+                                        {% csrf_token %}
+                                        <button class="booking-request-reject"
+                                                type="submit"
+                                                name="status"
+                                                value="Rejected">
+                                            Reject
+                                        </button>
+                                    </form>
+                                </div>
+                            {% elif booking.status == "Approved" %}
+                                <a class="booking-request-view" href="{% url 'lecturer_upcoming_consultations' %}">
+                                    View Details
+                                </a>
+                            {% else %}
+                                <span class="booking-request-no-action">—</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td class="booking-requests-empty" colspan="6">
+                            {% if active_status == "Pending" %}
+                                No pending booking requests.
+                            {% elif active_status == "Approved" %}
+                                No approved booking requests.
+                            {% elif active_status == "Rejected" %}
+                                No rejected booking requests.
+                            {% else %}
+                                No booking requests yet.
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
 
-    {% if messages %}
-        {% for message in messages %}
-            <p>{{ message }}</p>
-        {% endfor %}
-    {% endif %}
+    <section class="booking-weekly-availability" aria-labelledby="booking-weekly-title">
+        <h2 id="booking-weekly-title">My Weekly Availability</h2>
+        <p>Set and manage your consultation slots for the week.</p>
 
-    <div class="student-dashboard__lecturers">
+        <div class="booking-weekly-days">
+            {% for day in weekly_availability %}
+                <article class="booking-weekly-day">
+                    <strong>{{ day.date|date:"D j M" }}</strong>
+                    {% with first_slot=day.slots|first %}
+                        {% if first_slot %}
+                            <span>
+                                {{ first_slot.start_time|date:"g:i A" }}–{{ first_slot.end_time|date:"g:i A" }}
+                                {% if day.slots|length > 1 %}· {{ day.slots|length }} slots{% endif %}
+                            </span>
+                        {% else %}
+                            <span>No slots yet</span>
+                        {% endif %}
+                    {% endwith %}
+                </article>
+            {% endfor %}
+        </div>
 
-        {% for booking in bookings %}
-
-            <article class="student-summary-card">
-
-                <h2>
-                    {{ booking.student.user.get_full_name|default:booking.student.user.username }}
-                </h2>
-
-                <p>
-                    <strong>Student ID:</strong>
-                    {{ booking.student.student_id }}
-                </p>
-
-                <p>
-                    <strong>Date:</strong>
-                    {{ booking.slot.consultation_date|date:"d M Y" }}
-                </p>
-
-                <p>
-                    <strong>Start Time:</strong>
-                    {{ booking.slot.start_time|date:"h:i A" }}
-                </p>
-
-                <p>
-                    <strong>End Time:</strong>
-                    {{ booking.slot.end_time|date:"h:i A" }}
-                </p>
-
-                <p>
-                    <strong>Purpose:</strong>
-                    {{ booking.purpose }}
-                </p>
-
-                <p>
-                    <strong>Notes:</strong>
-                    {{ booking.notes|default:"No additional notes" }}
-                </p>
-
-                <p>
-                    <strong>Consultation Type:</strong>
-                    {{ booking.consultation_type }}
-                </p>
-
-                <p>
-                    <strong>Status:</strong>
-                    {{ booking.status }}
-                </p>
-
-                <form method="POST"
-                      action="{% url 'update_booking_status' booking.id %}">
-
-                    {% csrf_token %}
-
-                    <button type="submit"
-                            name="status"
-                            value="Approved">
-                        Approve
-                    </button>
-
-                    <button type="submit"
-                            name="status"
-                            value="Rejected">
-                        Reject
-                    </button>
-
-                </form>
-
-            </article>
-
-        {% empty %}
-
-            <div class="student-dashboard__lecturers-empty">
-                <strong>No pending booking requests</strong>
-                <p>There are currently no consultation requests to review.</p>
-            </div>
-
-        {% endfor %}
-
-    </div>
-
+        <a class="booking-manage-availability" href="{% url 'lecturer_availability' %}">
+            Manage Availability
+        </a>
+    </section>
 </section>
 
 {% endblock %}
