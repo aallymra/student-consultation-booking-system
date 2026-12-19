@@ -7,6 +7,7 @@ from django.shortcuts import render, redirect
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from .models import Lecturer
 
 def login_view(request):
     if request.method == 'POST':
@@ -35,7 +36,39 @@ def login_view(request):
 def student_dashboard(request):
     if not hasattr(request.user, "student"):
         return redirect("login")
-    return render(request, "student/dashboard.html")
+
+    profile_details = {
+        "jay_jereen": {
+            "display_name": "Dr. Jay Jereen Johann",
+            "expertise": ("Data Science", "Machine Learning"),
+            "image": "images/jay.png",
+        },
+        "shafika_izzati": {
+            "display_name": "Dr. Shafika Izzati",
+            "expertise": ("Software Engineering", "Web Development"),
+            "image": "images/shafikaizzati.png",
+        },
+    }
+    lecturers_by_username = {
+        lecturer.user.username: lecturer
+        for lecturer in Lecturer.objects.select_related("user").filter(
+            user__username__in=profile_details
+        )
+    }
+    lecturer_profiles = [
+        {
+            "lecturer": lecturers_by_username[username],
+            **details,
+        }
+        for username, details in profile_details.items()
+        if username in lecturers_by_username
+    ]
+
+    return render(
+        request,
+        "student/dashboard.html",
+        {"lecturer_profiles": lecturer_profiles},
+    )
 
 @login_required
 def lecturer_dashboard(request):
