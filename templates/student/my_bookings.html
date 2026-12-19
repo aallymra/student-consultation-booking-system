@@ -66,6 +66,18 @@
                         </button>
                     </form>
                     {% elif booking.status == "Approved" %}
+                    <form method="POST"
+                          action="{% url 'cancel_consultation' booking.id %}"
+                          onsubmit="return confirm('Are you sure you want to cancel this booking?');">
+                        {% csrf_token %}
+                        <button type="submit" class="cancel-booking">
+                            Cancel
+                        </button>
+                    </form>
+                    <a class="reschedule-booking"
+                       href="{% url 'reschedule_booking' booking.id %}">
+                        Reschedule
+                    </a>
                         {% with reschedule_request=booking.pending_reschedule_requests|first %}
                             {% if reschedule_request.requester_role == "Lecturer" %}
                                 <span class="reschedule-request-note">
@@ -97,11 +109,6 @@
                                 <span class="reschedule-request-note">
                                     Reschedule request awaiting lecturer approval
                                 </span>
-                            {% else %}
-                                <a class="reschedule-booking"
-                                   href="{% url 'reschedule_booking' booking.id %}">
-                                    Reschedule
-                                </a>
                             {% endif %}
                         {% endwith %}
                     {% endif %}

@@ -314,10 +314,18 @@ class RescheduleWorkflowTests(TestCase):
 
         self.assertContains(response, "View Details", count=3)
         self.assertContains(response, "Reschedule", count=1)
-        self.assertContains(response, "Cancel", count=1)
+        self.assertContains(response, "Cancel", count=2)
         self.assertContains(
             response,
             reverse("reschedule_booking", args=[approved.id]),
+        )
+        self.assertContains(
+            response,
+            reverse("cancel_consultation", args=[approved.id]),
+        )
+        self.assertContains(
+            response,
+            reverse("cancel_consultation", args=[pending.id]),
         )
         self.assertNotContains(
             response,
@@ -327,6 +335,24 @@ class RescheduleWorkflowTests(TestCase):
             response,
             reverse("reschedule_booking", args=[rejected.id]),
         )
+        self.assertNotContains(
+            response,
+            reverse("cancel_consultation", args=[rejected.id]),
+        )
+
+    def test_approved_booking_can_be_cancelled_independently(self):
+        booking = self.create_approved_booking(
+            self.now + timedelta(hours=5)
+        )
+
+        response = self.student_client.post(
+            reverse("cancel_consultation", args=[booking.id]),
+            follow=True,
+        )
+
+        self.assertRedirects(response, reverse("my_bookings"))
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, "Cancelled")
 
     def test_reschedule_form_only_lists_free_slots_for_booking_lecturer(self):
         booking = self.create_approved_booking(
