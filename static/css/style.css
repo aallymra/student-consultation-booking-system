@@ -1922,3 +1922,308 @@ body:has(.login-screen) {
         font-size: 11px;
     }
 }
+
+/* ===== Lecturer availability ===== */
+
+.availability-page {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    color: var(--navy);
+}
+
+.availability-heading {
+    margin-bottom: 16px;
+}
+
+.availability-heading h1 {
+    margin: 0 0 2px;
+    font-size: 30px;
+    letter-spacing: -0.025em;
+}
+
+.availability-heading p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.availability-week-nav {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 0 0 12px;
+}
+
+.availability-week-nav h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.availability-week-nav a {
+    display: grid;
+    width: 26px;
+    height: 26px;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--navy);
+    font-size: 20px;
+    line-height: 1;
+    text-decoration: none;
+}
+
+.availability-week-nav a:hover {
+    background: var(--surface-muted);
+}
+
+.availability-days {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.availability-day {
+    display: flex;
+    min-width: 0;
+    min-height: 62px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 9px 11px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--navy);
+    text-decoration: none;
+}
+
+.availability-day strong {
+    font-size: 12px;
+}
+
+.availability-day span {
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 10px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.availability-day.is-selected {
+    border-color: #c9e8e4;
+    background: #e5f5f3;
+}
+
+.availability-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+    align-items: stretch;
+    gap: 14px;
+}
+
+.availability-schedule,
+.availability-add {
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: #ffffff;
+}
+
+.availability-panel-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.availability-panel-heading h2,
+.availability-add h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.availability-panel-heading p {
+    margin: 1px 0 0;
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.availability-table-wrap {
+    overflow-x: auto;
+}
+
+.availability-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 10px;
+    text-align: left;
+}
+
+.availability-table th {
+    padding: 8px 9px;
+    background: var(--surface-muted);
+    color: var(--navy);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.availability-table th:first-child {
+    border-radius: 5px 0 0 0;
+}
+
+.availability-table th:last-child {
+    border-radius: 0 5px 0 0;
+}
+
+.availability-table td {
+    padding: 9px;
+    border-bottom: 1px solid #e8edf2;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.availability-table tr.is-approved td {
+    background: #eff8f5;
+}
+
+.availability-table tr.is-pending td {
+    background: #fffaf0;
+}
+
+.availability-status {
+    display: inline-block;
+    padding: 3px 6px;
+    border-radius: 4px;
+    font-size: 9px;
+    font-weight: 600;
+}
+
+.availability-status.is-open {
+    background: #e8f5f2;
+    color: #387968;
+}
+
+.availability-status.is-approved {
+    background: #def2e9;
+    color: #28775b;
+}
+
+.availability-status.is-pending {
+    background: #fff0c9;
+    color: #8d6400;
+}
+
+.availability-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.availability-actions a {
+    color: var(--teal);
+    font-size: 10px;
+    text-decoration: none;
+}
+
+.availability-actions form {
+    margin: 0;
+}
+
+.availability-actions button {
+    padding: 3px 7px;
+    border-radius: 4px;
+    background: #c83d54;
+    color: #ffffff;
+    font-size: 9px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.availability-empty {
+    padding: 18px !important;
+    text-align: center;
+    white-space: normal !important;
+}
+
+.availability-add h2 {
+    margin-bottom: 12px;
+}
+
+.availability-add form {
+    display: flex;
+    flex-direction: column;
+}
+
+.availability-add label {
+    margin: 0 0 4px;
+    color: var(--navy);
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.availability-add input {
+    width: 100%;
+    min-height: 34px;
+    margin-bottom: 9px;
+    padding: 7px 9px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: #ffffff;
+    color: var(--muted);
+    font-size: 10px;
+}
+
+.availability-add button {
+    min-height: 34px;
+    margin-top: 5px;
+    padding: 7px 12px;
+    border-radius: 5px;
+    background: var(--teal);
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.availability-messages p {
+    margin: 0 0 8px;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+@media (max-width: 760px) {
+    .availability-days {
+        grid-template-columns: repeat(5, minmax(118px, 1fr));
+        overflow-x: auto;
+        padding-bottom: 4px;
+    }
+
+    .availability-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .availability-add {
+        order: -1;
+    }
+}
+
+@media (max-width: 480px) {
+    .availability-heading h1 {
+        font-size: 26px;
+    }
+
+    .availability-schedule,
+    .availability-add {
+        padding: 12px;
+    }
+
+    .availability-table {
+        min-width: 460px;
+    }
+}

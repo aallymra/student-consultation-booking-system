@@ -1,9 +1,11 @@
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.db.models import Prefetch
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 
 from .models import ConsultationSlot, Booking
 
@@ -15,6 +17,7 @@ def lecturer_availability(request):
         return redirect("login")
 
     lecturer = request.user.lecturer
+    today = timezone.localdate()
 
     if request.method == "POST":
 
@@ -76,16 +79,104 @@ def lecturer_availability(request):
         )
 
         messages.success(request, "Consultation slot added successfully!")
-        return redirect("lecturer_availability")
+        return redirect(
+            f"{request.path}?date={date_value.isoformat()}"
+        )
 
+    requested_date = parse_date(request.GET.get("date", ""))
+    requested_week = parse_date(request.GET.get("week", ""))
+
+    if requested_week:
+        week_start = requested_week - timedelta(days=requested_week.weekday())
+        selected_date = requested_date
+        if (
+            selected_date is None
+            or selected_date < week_start
+            or selected_date > week_start + timedelta(days=6)
+        ):
+            selected_date = week_start
+    else:
+        selected_date = requested_date or today
+        if requested_date is None and selected_date.weekday() >= 5:
+            selected_date += timedelta(days=7 - selected_date.weekday())
+        week_start = selected_date - timedelta(days=selected_date.weekday())
+
+    week_end = week_start + timedelta(days=6)
+    active_bookings = Booking.objects.filter(
+        status__in=["Pending", "Approved"]
+    ).order_by("booking_date")
     slots = ConsultationSlot.objects.filter(
         lecturer=lecturer
-    ).order_by("consultation_date", "start_time")
+    ).order_by(
+        "consultation_date",
+        "start_time"
+    )
+    weekly_slots = list(slots.filter(
+        consultation_date__range=(week_start, week_end)
+    ).prefetch_related(
+        Prefetch(
+            "booking_set",
+            queryset=active_bookings,
+            to_attr="active_bookings"
+        )
+    ).order_by(
+        "consultation_date",
+        "start_time"
+    ))
+
+    weekdays = []
+    for day_offset in range(7):
+        day = week_start + timedelta(days=day_offset)
+        day_slots = [
+            slot for slot in weekly_slots
+            if slot.consultation_date == day
+        ]
+        weekdays.append({
+            "date": day,
+            "slots": day_slots,
+            "selected": day == selected_date,
+            "visible": day_offset < 5 or bool(day_slots) or day == selected_date,
+        })
+
+    has_weekend_slots = any(
+        slot.consultation_date.weekday() >= 5 for slot in weekly_slots
+    )
+    label_end = (
+        week_end
+        if has_weekend_slots or selected_date.weekday() >= 5
+        else week_start + timedelta(days=4)
+    )
+    if week_start.month == label_end.month and week_start.year == label_end.year:
+        week_label = (
+            f"{week_start.day}–{label_end.day} "
+            f"{label_end.strftime('%B %Y')}"
+        )
+    else:
+        week_label = (
+            f"{week_start.day} {week_start.strftime('%B %Y')}–"
+            f"{label_end.day} {label_end.strftime('%B %Y')}"
+        )
 
     return render(
         request,
         "lecturer/availability.html",
-        {"slots": slots}
+        {
+            "slots": slots,
+            "weekdays": weekdays,
+            "selected_date": selected_date,
+            "week_start": week_start,
+            "week_end": week_end,
+            "week_label": week_label,
+            "previous_week": week_start - timedelta(days=7),
+            "next_week": week_start + timedelta(days=7),
+            "previous_selected_date": selected_date - timedelta(days=7),
+            "next_selected_date": selected_date + timedelta(days=7),
+            "today": today,
+            "selected_slots": next(
+                day["slots"] for day in weekdays
+                if day["date"] == selected_date
+            ),
+        }
     )
 
 @login_required
