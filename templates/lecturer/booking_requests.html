@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block title %}Booking Requests{% endblock %}
+
+{% block content %}
+
+<section class="student-dashboard">
+
+    <div class="student-dashboard__welcome">
+        <h1>Booking Requests</h1>
+        <p>Review and manage student consultation requests.</p>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <p>{{ message }}</p>
+        {% endfor %}
+    {% endif %}
+
+    <div class="student-dashboard__lecturers">
+
+        {% for booking in bookings %}
+
+            <article class="student-summary-card">
+
+                <h2>
+                    {{ booking.student.user.get_full_name|default:booking.student.user.username }}
+                </h2>
+
+                <p>
+                    <strong>Student ID:</strong>
+                    {{ booking.student.student_id }}
+                </p>
+
+                <p>
+                    <strong>Date:</strong>
+                    {{ booking.slot.consultation_date|date:"d M Y" }}
+                </p>
+
+                <p>
+                    <strong>Start Time:</strong>
+                    {{ booking.slot.start_time|date:"h:i A" }}
+                </p>
+
+                <p>
+                    <strong>End Time:</strong>
+                    {{ booking.slot.end_time|date:"h:i A" }}
+                </p>
+
+                <p>
+                    <strong>Purpose:</strong>
+                    {{ booking.purpose }}
+                </p>
+
+                <p>
+                    <strong>Notes:</strong>
+                    {{ booking.notes|default:"No additional notes" }}
+                </p>
+
+                <p>
+                    <strong>Consultation Type:</strong>
+                    {{ booking.consultation_type }}
+                </p>
+
+                <p>
+                    <strong>Status:</strong>
+                    {{ booking.status }}
+                </p>
+
+                <form method="POST"
+                      action="{% url 'update_booking_status' booking.id %}">
+
+                    {% csrf_token %}
+
+                    <button type="submit"
+                            name="status"
+                            value="Approved">
+                        Approve
+                    </button>
+
+                    <button type="submit"
+                            name="status"
+                            value="Rejected">
+                        Reject
+                    </button>
+
+                </form>
+
+            </article>
+
+        {% empty %}
+
+            <div class="student-dashboard__lecturers-empty">
+                <strong>No pending booking requests</strong>
+                <p>There are currently no consultation requests to review.</p>
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+{% endblock %}

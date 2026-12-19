@@ -44,17 +44,24 @@
                         <img src="{% static 'images/home-icon.svg' %}" alt="">
                         <span>Dashboard</span>
                     </a>
-                    <span class="sidebar-link">
-                        <img src="{% static 'images/calendar-icon.svg' %}" alt="">
-                        <span>Booking Requests</span>
-                    </span>
-                    <span class="sidebar-link">
-                        <img src="{% static 'images/calendar-icon.svg' %}" alt="">
-                        <span>My Availability</span>
-                    </span>
-                    <span class="sidebar-link">
-                        <img src="{% static 'images/calendar-icon.svg' %}" alt="">
-                        <span>Upcoming Consultations</span>
+                    <a class="sidebar-link{% if request.resolver_match.url_name == 'lecturer_booking_requests' %} is-active{% endif %}"
+   href="{% url 'lecturer_booking_requests' %}"
+   {% if request.resolver_match.url_name == 'lecturer_booking_requests' %}aria-current="page"{% endif %}>
+    <img src="{% static 'images/calendar-icon.svg' %}" alt="">
+    <span>Booking Requests</span>
+</a>
+                    <a class="sidebar-link{% if request.resolver_match.url_name == 'lecturer_availability' %} is-active{% endif %}"
+   href="{% url 'lecturer_availability' %}"
+   {% if request.resolver_match.url_name == 'lecturer_availability' %}aria-current="page"{% endif %}>
+    <img src="{% static 'images/calendar-icon.svg' %}" alt="">
+    <span>My Availability</span>
+</a>
+<a class="sidebar-link{% if request.resolver_match.url_name == 'lecturer_upcoming_consultations' %} is-active{% endif %}"
+   href="{% url 'lecturer_upcoming_consultations' %}"
+   {% if request.resolver_match.url_name == 'lecturer_upcoming_consultations' %}aria-current="page"{% endif %}>
+    <img src="{% static 'images/calendar-icon.svg' %}" alt="">
+    <span>Upcoming Consultations</span>
+</a>
                     </span>
                 </nav>
                 <p class="sidebar-footer">SCBS&nbsp; / &nbsp;Lecturer</p>

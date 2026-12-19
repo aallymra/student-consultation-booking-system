@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Availability{% endblock %}
+
+{% block content %}
+
+<section class="student-dashboard">
+
+    <div class="student-dashboard__welcome">
+        <h1>Edit Consultation Slot</h1>
+        <p>Update your consultation date and time.</p>
+    </div>
+
+    <div class="student-summary-card">
+
+        <form method="POST">
+            {% csrf_token %}
+
+            <div>
+                <label for="consultation_date">Consultation Date</label>
+                <input
+                    type="date"
+                    id="consultation_date"
+                    name="consultation_date"
+                    value="{{ slot.consultation_date|date:'Y-m-d' }}"
+                    min="{{ slot.consultation_date|date:'Y-m-d' }}"
+                    required
+                >
+            </div>
+
+            <div>
+                <label for="start_time">Start Time</label>
+                <input
+                    type="time"
+                    id="start_time"
+                    name="start_time"
+                    value="{{ slot.start_time|date:'H:i' }}"
+                    required
+                >
+            </div>
+
+            <div>
+                <label for="end_time">End Time</label>
+                <input
+                    type="time"
+                    id="end_time"
+                    name="end_time"
+                    value="{{ slot.end_time|date:'H:i' }}"
+                    required
+                >
+            </div>
+
+            <button type="submit">Save Changes</button>
+
+            <a href="{% url 'lecturer_availability' %}">
+                Cancel
+            </a>
+
+        </form>
+
+    </div>
+
+</section>
+
+{% endblock %}

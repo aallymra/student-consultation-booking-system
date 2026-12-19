@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}Upcoming Consultations{% endblock %}
+
+{% block content %}
+
+<section class="student-dashboard">
+
+    <div class="student-dashboard__welcome">
+        <h1>Upcoming Consultations</h1>
+        <p>View your approved student consultation sessions.</p>
+    </div>
+
+    <div class="student-dashboard__lecturers">
+
+        {% for booking in consultations %}
+
+            <article class="student-summary-card">
+
+                <h2>
+                    {{ booking.student.user.get_full_name|default:booking.student.user.username }}
+                </h2>
+
+                <p><strong>Student ID:</strong> {{ booking.student.student_id }}</p>
+
+                <p><strong>Date:</strong> {{ booking.slot.consultation_date|date:"d M Y" }}</p>
+
+                <p><strong>Start Time:</strong> {{ booking.slot.start_time|date:"h:i A" }}</p>
+
+                <p><strong>End Time:</strong> {{ booking.slot.end_time|date:"h:i A" }}</p>
+
+                <p><strong>Consultation Type:</strong> {{ booking.consultation_type }}</p>
+
+                <p><strong>Purpose:</strong> {{ booking.purpose }}</p>
+
+                <p><strong>Status:</strong> Approved</p>
+
+                {% if booking.consultation_type == "Online" %}
+
+    <p><strong>Meeting Link:</strong>
+        {% if booking.meeting_link %}
+            <a href="{{ booking.meeting_link }}" target="_blank">Join Meeting</a>
+        {% else %}
+            Not provided yet.
+        {% endif %}
+    </p>
+
+    <form method="POST" action="{% url 'update_consultation_details' booking.id %}">
+        {% csrf_token %}
+
+        <label for="meeting_link_{{ booking.id }}">Update Meeting Link:</label>
+
+        <input
+            type="url"
+            id="meeting_link_{{ booking.id }}"
+            name="meeting_link"
+            value="{{ booking.meeting_link }}"
+            placeholder="https://meet.google.com/..."
+            required
+        >
+
+        <button type="submit">Save Meeting Link</button>
+    </form>
+
+{% else %}
+
+    <p><strong>Location:</strong>
+        {{ booking.location|default:"Location not provided yet." }}
+    </p>
+
+    <form method="POST" action="{% url 'update_consultation_details' booking.id %}">
+        {% csrf_token %}
+
+        <label for="location_{{ booking.id }}">Update Location:</label>
+
+        <input
+            type="text"
+            id="location_{{ booking.id }}"
+            name="location"
+            value="{{ booking.location }}"
+            placeholder="e.g. Lecturer Office, Block A"
+            required
+        >
+
+        <button type="submit">Save Location</button>
+    </form>
+
+{% endif %}
+
+                <p>
+                    <strong>Notes:</strong>
+                    {{ booking.notes|default:"No additional notes" }}
+                </p>
+<form method="POST" action="{% url 'complete_consultation' booking.id %}">
+    {% csrf_token %}
+    <button type="submit"
+            onclick="return confirm('Are you sure you want to mark this consultation as completed?');">
+        Mark as Completed
+    </button>
+</form>
+            </article>
+
+        {% empty %}
+
+            <div class="student-dashboard__lecturers-empty">
+                <strong>No upcoming consultations</strong>
+                <p>You currently have no approved consultation sessions.</p>
+            </div>
+
+        {% endfor %}
+
+    </div>
+
+</section>
+
+{% endblock %}

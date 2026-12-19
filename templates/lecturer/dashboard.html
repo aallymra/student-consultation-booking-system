@@ -15,19 +15,19 @@
 
     <div class="lecturer-summary-card pending">
         <p>Pending Requests</p>
-        <h2>—</h2>
+        <h2>{{ pending_count }}</h2>
         <span>Awaiting your review</span>
     </div>
 
     <div class="lecturer-summary-card upcoming">
         <p>Upcoming Consultations</p>
-        <h2>—</h2>
-        <span>Confirmed this week</span>
+        <h2>{{ upcoming_count }}</h2>
+        <span>Confirmed sessions</span>
     </div>
 
     <div class="lecturer-summary-card availability">
         <p>Days with Availability</p>
-        <h2>—</h2>
+        <h2>{{ availability_days }}</h2>
         <span>Manage your schedule</span>
     </div>
 
@@ -43,9 +43,30 @@
             <span>Awaiting review</span>
         </div>
 
-        <div class="lecturer-empty-state">
-            <p>Booking requests will appear here.</p>
-        </div>
+        {% for booking in pending_bookings %}
+
+            <div class="student-summary-card">
+                <h3>{{ booking.student.user.get_full_name|default:booking.student.user.username }}</h3>
+
+                <p><strong>Student ID:</strong> {{ booking.student.student_id }}</p>
+
+                <p><strong>Date:</strong> {{ booking.slot.consultation_date|date:"d M Y" }}</p>
+
+                <p><strong>Purpose:</strong> {{ booking.purpose }}</p>
+            </div>
+
+        {% empty %}
+
+            <div class="lecturer-empty-state">
+                <p>No pending booking requests.</p>
+            </div>
+
+        {% endfor %}
+
+        <a href="{% url 'lecturer_booking_requests' %}">
+            View All Requests
+        </a>
+
     </div>
 
     <!-- Next Consultation -->
@@ -55,23 +76,75 @@
             <span>Upcoming session</span>
         </div>
 
-        <div class="lecturer-empty-state">
-            <p>No upcoming consultation available.</p>
-        </div>
+        {% if next_consultation %}
+
+            <div class="student-summary-card">
+
+                <h3>
+                    {{ next_consultation.student.user.get_full_name|default:next_consultation.student.user.username }}
+                </h3>
+
+                <p>
+                    <strong>Student ID:</strong>
+                    {{ next_consultation.student.student_id }}
+                </p>
+
+                <p>
+                    <strong>Date:</strong>
+                    {{ next_consultation.slot.consultation_date|date:"d M Y" }}
+                </p>
+
+                <p>
+                    <strong>Time:</strong>
+                    {{ next_consultation.slot.start_time|date:"h:i A" }}
+                    -
+                    {{ next_consultation.slot.end_time|date:"h:i A" }}
+                </p>
+
+                <p>
+                    <strong>Type:</strong>
+                    {{ next_consultation.consultation_type }}
+                </p>
+
+                <p>
+                    <strong>Purpose:</strong>
+                    {{ next_consultation.purpose }}
+                </p>
+
+            </div>
+
+        {% else %}
+
+            <div class="lecturer-empty-state">
+                <p>No upcoming consultation available.</p>
+            </div>
+
+        {% endif %}
+
+        <a href="{% url 'lecturer_upcoming_consultations' %}">
+            View Upcoming Consultations
+        </a>
+
     </div>
 
 </section>
 
 <!-- Weekly Availability -->
 <section class="lecturer-panel lecturer-weekly">
+
     <div class="lecturer-panel-header">
         <h2>My Weekly Availability</h2>
         <span>Manage your schedule</span>
     </div>
 
     <div class="lecturer-empty-state">
-        <p>Your consultation availability will appear here.</p>
+        <p>You currently have {{ availability_days }} days with available consultation slots.</p>
+
+        <a href="{% url 'lecturer_availability' %}">
+            Manage Availability
+        </a>
     </div>
+
 </section>
 
 {% endblock %}

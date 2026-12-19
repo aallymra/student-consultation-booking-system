@@ -1,0 +1,406 @@
+from datetime import datetime, time
+
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from django.utils import timezone
+
+from .models import ConsultationSlot, Booking
+
+
+@login_required
+def lecturer_availability(request):
+
+    if not hasattr(request.user, "lecturer"):
+        return redirect("login")
+
+    lecturer = request.user.lecturer
+
+    if request.method == "POST":
+
+        consultation_date = request.POST.get("consultation_date")
+        start_time = request.POST.get("start_time")
+        end_time = request.POST.get("end_time")
+
+        try:
+            date_value = datetime.strptime(
+                consultation_date, "%Y-%m-%d"
+            ).date()
+
+            start_value = datetime.strptime(
+                start_time, "%H:%M"
+            ).time()
+
+            end_value = datetime.strptime(
+                end_time, "%H:%M"
+            ).time()
+
+        except (ValueError, TypeError):
+            messages.error(request, "Please enter valid date and time.")
+            return redirect("lecturer_availability")
+
+        if date_value < timezone.localdate():
+            messages.error(request, "Please select a future date.")
+            return redirect("lecturer_availability")
+
+        start_datetime = timezone.make_aware(
+            datetime.combine(date_value, start_value)
+        )
+
+        end_datetime = timezone.make_aware(
+            datetime.combine(date_value, end_value)
+        )
+
+        if end_datetime <= start_datetime:
+            messages.error(request, "End time must be after start time.")
+            return redirect("lecturer_availability")
+
+        overlapping_slots = ConsultationSlot.objects.filter(
+            lecturer=lecturer,
+            start_time__lt=end_datetime,
+            end_time__gt=start_datetime
+        )
+
+        if overlapping_slots.exists():
+            messages.error(
+                request,
+                "You already have a slot during this time."
+            )
+            return redirect("lecturer_availability")
+
+        ConsultationSlot.objects.create(
+            lecturer=lecturer,
+            consultation_date=date_value,
+            start_time=start_datetime,
+            end_time=end_datetime
+        )
+
+        messages.success(request, "Consultation slot added successfully!")
+        return redirect("lecturer_availability")
+
+    slots = ConsultationSlot.objects.filter(
+        lecturer=lecturer
+    ).order_by("consultation_date", "start_time")
+
+    return render(
+        request,
+        "lecturer/availability.html",
+        {"slots": slots}
+    )
+
+@login_required
+def lecturer_booking_requests(request):
+
+    if not hasattr(request.user, "lecturer"):
+        return redirect("login")
+
+    lecturer = request.user.lecturer
+
+    bookings = Booking.objects.filter(
+        slot__lecturer=lecturer,
+        status="Pending"
+    ).select_related(
+        "student",
+        "student__user",
+        "slot"
+    ).order_by("-booking_date")
+
+    return render(
+        request,
+        "lecturer/booking_requests.html",
+        {"bookings": bookings}
+    )
+
+
+@login_required
+def update_booking_status(request, booking_id):
+
+    if not hasattr(request.user, "lecturer"):
+        return redirect("login")
+
+    if request.method != "POST":
+        return redirect("lecturer_booking_requests")
+
+    lecturer = request.user.lecturer
+
+    booking = get_object_or_404(
+        Booking,
+        id=booking_id,
+        slot__lecturer=lecturer
+    )
+
+    new_status = request.POST.get("status")
+
+    if booking.status != "Pending":
+        messages.error(request, "This request has already been processed.")
+        return redirect("lecturer_booking_requests")
+
+    if new_status not in ["Approved", "Rejected"]:
+        messages.error(request, "Invalid booking status.")
+        return redirect("lecturer_booking_requests")
+
+    if new_status == "Approved":
+        another_booking = Booking.objects.filter(
+            slot=booking.slot,
+            status="Approved"
+        ).exclude(id=booking.id).exists()
+
+        if another_booking:
+            messages.error(request, "This slot has already been approved.")
+            return redirect("lecturer_booking_requests")
+
+    booking.status = new_status
+    booking.save()
+
+    messages.success(
+        request,
+        f"Booking request {new_status.lower()} successfully."
+    )
+
+    return redirect("lecturer_booking_requests")
+
+@login_required
+def lecturer_upcoming_consultations(request):
+
+    if not hasattr(request.user, "lecturer"):
+        return redirect("login")
+
+    lecturer = request.user.lecturer
+
+    consultations = Booking.objects.filter(
+        slot__lecturer=lecturer,
+        status="Approved",
+        slot__consultation_date__gte=timezone.localdate()
+    ).select_related(
+        "student",
+        "student__user",
+        "slot"
+    ).order_by(
+        "slot__consultation_date",
+        "slot__start_time"
+    )
+
+    return render(
+        request,
+        "lecturer/upcoming_consultations.html",
+        {"consultations": consultations}
+    )
+@login_required
+def update_consultation_details(request, booking_id):
+
+    if not hasattr(request.user, "lecturer"):
+        return redirect("login")
+
+    if request.method != "POST":
+        return redirect("lecturer_upcoming_consultations")
+
+    lecturer = request.user.lecturer
+
+    booking = get_object_or_404(
+        Booking,
+        id=booking_id,
+        slot__lecturer=lecturer,
+        status="Approved"
+    )
+
+    meeting_link = request.POST.get("meeting_link", "").strip()
+    location = request.POST.get("location", "").strip()
+
+    if booking.consultation_type == "Online":
+
+        if not meeting_link:
+            messages.error(request, "Please enter the meeting link.")
+            return redirect("lecturer_upcoming_consultations")
+
+        booking.meeting_link = meeting_link
+        booking.location = ""
+
+    elif booking.consultation_type == "Face-to-face":
+
+        if not location:
+            messages.error(request, "Please enter the consultation location.")
+            return redirect("lecturer_upcoming_consultations")
+
+        booking.location = location
+        booking.meeting_link = ""
+
+    booking.save()
+
+    messages.success(
+        request,
+        "Consultation details updated successfully!"
+    )
+
+    return redirect("lecturer_upcoming_consultations")
+
+@login_required
+def complete_consultation(request, booking_id):
+
+    if not hasattr(request.user, "lecturer"):
+        return redirect("login")
+
+    if request.method != "POST":
+        return redirect("lecturer_upcoming_consultations")
+
+    lecturer = request.user.lecturer
+
+    booking = get_object_or_404(
+        Booking,
+        id=booking_id,
+        slot__lecturer=lecturer,
+        status="Approved"
+    )
+
+    if timezone.now() < booking.slot.end_time:
+        messages.error(
+            request,
+            "This consultation has not ended yet."
+        )
+        return redirect("lecturer_upcoming_consultations")
+
+    booking.status = "Completed"
+    booking.save()
+
+    messages.success(
+        request,
+        "Consultation marked as completed successfully!"
+    )
+
+    return redirect("lecturer_upcoming_consultations")
+
+@login_required
+def edit_availability(request, slot_id):
+
+    if not hasattr(request.user, "lecturer"):
+        return redirect("login")
+
+    lecturer = request.user.lecturer
+
+    slot = get_object_or_404(
+        ConsultationSlot,
+        id=slot_id,
+        lecturer=lecturer
+    )
+
+    # Prevent editing slots with active bookings
+    active_booking = Booking.objects.filter(
+        slot=slot,
+        status__in=["Pending", "Approved"]
+    ).exists()
+
+    if active_booking:
+        messages.error(
+            request,
+            "This slot cannot be edited because it has an active booking."
+        )
+        return redirect("lecturer_availability")
+
+    if request.method == "POST":
+
+        consultation_date = request.POST.get("consultation_date")
+        start_time = request.POST.get("start_time")
+        end_time = request.POST.get("end_time")
+
+        try:
+            date_value = datetime.strptime(
+                consultation_date, "%Y-%m-%d"
+            ).date()
+
+            start_value = datetime.strptime(
+                start_time, "%H:%M"
+            ).time()
+
+            end_value = datetime.strptime(
+                end_time, "%H:%M"
+            ).time()
+
+        except (ValueError, TypeError):
+            messages.error(request, "Please enter valid date and time.")
+            return redirect("lecturer_availability")
+
+        if date_value < timezone.localdate():
+            messages.error(request, "Please select a future date.")
+            return redirect("lecturer_availability")
+
+        start_datetime = timezone.make_aware(
+            datetime.combine(date_value, start_value)
+        )
+
+        end_datetime = timezone.make_aware(
+            datetime.combine(date_value, end_value)
+        )
+
+        if end_datetime <= start_datetime:
+            messages.error(
+                request,
+                "End time must be after start time."
+            )
+            return redirect("lecturer_availability")
+
+        overlapping_slots = ConsultationSlot.objects.filter(
+            lecturer=lecturer,
+            start_time__lt=end_datetime,
+            end_time__gt=start_datetime
+        ).exclude(id=slot.id)
+
+        if overlapping_slots.exists():
+            messages.error(
+                request,
+                "You already have another slot during this time."
+            )
+            return redirect("lecturer_availability")
+
+        slot.consultation_date = date_value
+        slot.start_time = start_datetime
+        slot.end_time = end_datetime
+        slot.save()
+
+        messages.success(
+            request,
+            "Consultation slot updated successfully!"
+        )
+
+        return redirect("lecturer_availability")
+
+    return render(
+        request,
+        "lecturer/edit_availability.html",
+        {"slot": slot}
+    )
+@login_required
+def delete_availability(request, slot_id):
+
+    if not hasattr(request.user, "lecturer"):
+        return redirect("login")
+
+    if request.method != "POST":
+        return redirect("lecturer_availability")
+
+    lecturer = request.user.lecturer
+
+    slot = get_object_or_404(
+        ConsultationSlot,
+        id=slot_id,
+        lecturer=lecturer
+    )
+
+    active_booking = Booking.objects.filter(
+        slot=slot,
+        status__in=["Pending", "Approved"]
+    ).exists()
+
+    if active_booking:
+        messages.error(
+            request,
+            "This slot cannot be deleted because it has an active booking."
+        )
+        return redirect("lecturer_availability")
+
+    slot.delete()
+
+    messages.success(
+        request,
+        "Consultation slot deleted successfully!"
+    )
+
+    return redirect("lecturer_availability")
