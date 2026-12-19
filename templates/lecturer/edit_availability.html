@@ -1,34 +1,36 @@
 {% extends "base.html" %}
 
-{% block title %}Edit Availability{% endblock %}
+{% block title %}Edit Consultation Slot{% endblock %}
 
 {% block content %}
+<section class="slot-design-page edit-slot-page">
+    <a class="slot-design-back-link" href="{% url 'lecturer_availability' %}">
+        ‹ Back to My Availability
+    </a>
 
-<section class="student-dashboard">
-
-    <div class="student-dashboard__welcome">
+    <header class="slot-design-heading">
         <h1>Edit Consultation Slot</h1>
-        <p>Update your consultation date and time.</p>
-    </div>
+        <p>Update the date and time of your consultation availability.</p>
+    </header>
 
-    <div class="student-summary-card">
+    <form class="edit-slot-card" method="POST">
+        {% csrf_token %}
+        <h2>Consultation Details</h2>
 
-        <form method="POST">
-            {% csrf_token %}
+        <div class="edit-slot-field">
+            <label for="consultation_date">Consultation Date</label>
+            <input
+                type="date"
+                id="consultation_date"
+                name="consultation_date"
+                value="{{ slot.consultation_date|date:'Y-m-d' }}"
+                min="{{ slot.consultation_date|date:'Y-m-d' }}"
+                required
+            >
+        </div>
 
-            <div>
-                <label for="consultation_date">Consultation Date</label>
-                <input
-                    type="date"
-                    id="consultation_date"
-                    name="consultation_date"
-                    value="{{ slot.consultation_date|date:'Y-m-d' }}"
-                    min="{{ slot.consultation_date|date:'Y-m-d' }}"
-                    required
-                >
-            </div>
-
-            <div>
+        <div class="edit-slot-time-fields">
+            <div class="edit-slot-field">
                 <label for="start_time">Start Time</label>
                 <input
                     type="time"
@@ -38,8 +40,7 @@
                     required
                 >
             </div>
-
-            <div>
+            <div class="edit-slot-field">
                 <label for="end_time">End Time</label>
                 <input
                     type="time"
@@ -49,17 +50,16 @@
                     required
                 >
             </div>
+        </div>
 
+        <p class="edit-slot-notice">
+            Slots with active bookings or pending reschedule requests cannot be edited.
+        </p>
+
+        <div class="slot-design-actions">
             <button type="submit">Save Changes</button>
-
-            <a href="{% url 'lecturer_availability' %}">
-                Cancel
-            </a>
-
-        </form>
-
-    </div>
-
+            <a href="{% url 'lecturer_availability' %}">Cancel</a>
+        </div>
+    </form>
 </section>
-
 {% endblock %}

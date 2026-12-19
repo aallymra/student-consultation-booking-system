@@ -56,7 +56,7 @@
                         View Details
                     </button>
 
-                    {% if booking.status == "Pending" or booking.status == "Approved" %}
+                    {% if booking.status == "Pending" %}
                     <form method="POST"
                           action="{% url 'cancel_consultation' booking.id %}"
                           onsubmit="return confirm('Are you sure you want to cancel this booking?');">
@@ -65,6 +65,45 @@
                             Cancel
                         </button>
                     </form>
+                    {% elif booking.status == "Approved" %}
+                        {% with reschedule_request=booking.pending_reschedule_requests|first %}
+                            {% if reschedule_request.requester_role == "Lecturer" %}
+                                <span class="reschedule-request-note">
+                                    Lecturer proposes {{ reschedule_request.proposed_slot.consultation_date|date:"d M" }}
+                                    at {{ reschedule_request.proposed_slot.start_time|date:"h:i A" }}
+                                </span>
+                                {% if reschedule_request.reason %}
+                                    <span class="reschedule-request-note">
+                                        Reason: {{ reschedule_request.reason }}
+                                    </span>
+                                {% endif %}
+                                <form class="reschedule-review-actions" method="POST"
+                                      action="{% url 'review_reschedule_request' reschedule_request.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit"
+                                            name="decision"
+                                            value="Approve"
+                                            class="reschedule-approve">
+                                        Approve change
+                                    </button>
+                                    <button type="submit"
+                                            name="decision"
+                                            value="Reject"
+                                            class="reschedule-reject">
+                                        Reject
+                                    </button>
+                                </form>
+                            {% elif reschedule_request %}
+                                <span class="reschedule-request-note">
+                                    Reschedule request awaiting lecturer approval
+                                </span>
+                            {% else %}
+                                <a class="reschedule-booking"
+                                   href="{% url 'reschedule_booking' booking.id %}">
+                                    Reschedule
+                                </a>
+                            {% endif %}
+                        {% endwith %}
                     {% endif %}
                 </div>
 

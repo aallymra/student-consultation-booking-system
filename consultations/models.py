@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import Q
 
 from django.contrib.auth.models import User
 
@@ -28,3 +29,59 @@ class Booking(models.Model):
     consultation_type = models.CharField(max_length=20, choices=TYPE, default="Online")
     meeting_link = models.CharField(max_length=200, blank=True)
     location = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["slot"],
+                condition=Q(status__in=["Pending", "Approved"]),
+                name="uniq_active_booking_slot",
+            ),
+        ]
+
+
+class RescheduleRequest(models.Model):
+    REQUESTER_CHOICES = [
+        ("Student", "Student"),
+        ("Lecturer", "Lecturer"),
+    ]
+    STATUS_CHOICES = [
+        ("Pending", "Pending"),
+        ("Approved", "Approved"),
+        ("Rejected", "Rejected"),
+        ("Cancelled", "Cancelled"),
+    ]
+
+    booking = models.ForeignKey(
+        Booking,
+        on_delete=models.CASCADE,
+        related_name="reschedule_requests",
+    )
+    proposed_slot = models.ForeignKey(
+        ConsultationSlot,
+        on_delete=models.CASCADE,
+        related_name="reschedule_requests",
+    )
+    reason = models.TextField(max_length=500, blank=True)
+    requester_role = models.CharField(max_length=10, choices=REQUESTER_CHOICES)
+    status = models.CharField(
+        max_length=10,
+        choices=STATUS_CHOICES,
+        default="Pending",
+    )
+    requested_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["booking"],
+                condition=Q(status="Pending"),
+                name="uniq_resched_booking_pending",
+            ),
+            models.UniqueConstraint(
+                fields=["proposed_slot"],
+                condition=Q(status="Pending"),
+                name="uniq_resched_slot_pending",
+            ),
+        ]
+        ordering = ["-requested_at"]

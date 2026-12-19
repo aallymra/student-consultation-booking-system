@@ -2619,3 +2619,491 @@ body:has(.login-screen) {
         grid-template-columns: 1fr;
     }
 }
+
+.reschedule-booking,
+.lecturer-reschedule-link {
+    display: inline-block;
+    color: var(--teal);
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.reschedule-request-note {
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.reschedule-review-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.reschedule-review-actions button {
+    padding: 5px 8px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.reschedule-review-actions .reschedule-approve {
+    background: var(--teal);
+    color: #ffffff;
+}
+
+.reschedule-review-actions .reschedule-reject {
+    background: #fde7eb;
+    color: #a4354b;
+}
+
+.reschedule-original-booking,
+.reschedule-form {
+    margin-bottom: 14px;
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: #ffffff;
+}
+
+.reschedule-original-booking h2 {
+    margin: 0 0 8px;
+    font-size: 16px;
+}
+
+.reschedule-original-booking p {
+    margin: 4px 0;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.reschedule-form label {
+    display: block;
+    margin-bottom: 7px;
+    color: var(--navy);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.reschedule-form select {
+    width: 100%;
+    min-height: 42px;
+    padding: 9px 11px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: #ffffff;
+    color: var(--ink);
+}
+
+.reschedule-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.reschedule-form-actions button {
+    min-height: 38px;
+    padding: 8px 14px;
+    border-radius: var(--radius-sm);
+    background: var(--teal);
+    color: #ffffff;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.reschedule-form-actions button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.reschedule-form-actions a {
+    color: var(--teal);
+    font-size: 13px;
+    text-decoration: none;
+}
+
+.lecturer-reschedule-requests {
+    margin-top: 18px;
+}
+
+.lecturer-reschedule-requests h2 {
+    margin: 0 0 10px;
+    color: var(--navy);
+    font-size: 18px;
+}
+
+@media (max-width: 600px) {
+    .reschedule-original-booking,
+    .reschedule-form {
+        padding: 14px;
+    }
+
+    .reschedule-form-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+}
+
+body:has(.slot-design-page) .page-content {
+    background: #eef3f4;
+}
+
+.slot-design-page {
+    width: min(100%, 1500px);
+    min-height: calc(100vh - var(--topbar-height) - 80px);
+    margin: 0 auto;
+}
+
+.slot-design-back-link {
+    display: inline-block;
+    margin-bottom: 18px;
+    color: #26756d;
+    font-size: 16px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.slot-design-back-link:hover {
+    color: #185e57;
+}
+
+.slot-design-heading {
+    margin-bottom: 28px;
+}
+
+.slot-design-heading h1 {
+    margin: 0 0 4px;
+    color: #172a4e;
+    font-size: clamp(30px, 3vw, 46px);
+    font-weight: 750;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+}
+
+.slot-design-heading p {
+    margin: 0;
+    color: #53617b;
+    font-size: clamp(16px, 1.4vw, 21px);
+}
+
+.edit-slot-card,
+.proposed-consultation-card {
+    padding: clamp(24px, 3vw, 40px);
+    border: 0;
+    border-radius: 22px;
+    background: #ffffff;
+    box-shadow: none;
+}
+
+.edit-slot-card h2,
+.proposed-consultation-card h2,
+.current-booking-card h2 {
+    margin: 0;
+    color: #172a4e;
+    font-size: clamp(21px, 1.7vw, 28px);
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.edit-slot-card h2 {
+    margin-bottom: 22px;
+}
+
+.edit-slot-field,
+.reschedule-field {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+}
+
+.edit-slot-field label,
+.reschedule-field label,
+.reschedule-time-field legend {
+    color: #243653;
+    font-size: 17px;
+    font-weight: 650;
+}
+
+.edit-slot-field input,
+.reschedule-field input,
+.reschedule-field textarea {
+    width: 100%;
+    min-height: 62px;
+    padding: 14px 18px;
+    border: 1px solid #c9d2d8;
+    border-radius: 14px;
+    background: #ffffff;
+    color: #253653;
+    font-size: 18px;
+}
+
+.edit-slot-field input:focus,
+.reschedule-field input:focus,
+.reschedule-field textarea:focus {
+    border-color: #26776d;
+    outline: 3px solid rgba(38, 119, 109, 0.15);
+}
+
+.edit-slot-time-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    margin-top: 20px;
+}
+
+.edit-slot-notice {
+    margin: 22px 0 28px;
+    padding: 17px 20px;
+    border-radius: 14px;
+    background: #e3f0ee;
+    color: #34445e;
+    font-size: 16px;
+}
+
+.slot-design-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+}
+
+.slot-design-actions button,
+.slot-design-actions a {
+    display: inline-flex;
+    min-height: 56px;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 28px;
+    border: 1px solid #afbdc4;
+    border-radius: 14px;
+    background: #ffffff;
+    color: #1b2d4d;
+    font-size: 17px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.slot-design-actions button {
+    border-color: #20766d;
+    background: #20766d;
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.slot-design-actions button:hover {
+    background: #185f58;
+}
+
+.slot-design-actions a:hover {
+    background: #f5f8f8;
+}
+
+.slot-design-actions button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.reschedule-layout {
+    display: grid;
+    grid-template-columns: minmax(280px, 0.4fr) minmax(0, 0.6fr);
+    align-items: stretch;
+    gap: 26px;
+}
+
+.current-booking-card {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    padding: clamp(24px, 2.5vw, 40px);
+    border-radius: 22px;
+    background: #e2ebed;
+}
+
+.current-booking-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.current-booking-status {
+    flex: 0 0 auto;
+    padding: 6px 16px;
+    border-radius: 999px;
+    background: #cce9e2;
+    color: #246653;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.current-booking-details {
+    display: grid;
+    gap: 17px;
+    margin: 0;
+}
+
+.current-booking-details dt {
+    margin-bottom: 2px;
+    color: #59677e;
+    font-size: 16px;
+}
+
+.current-booking-details dd {
+    margin: 0;
+    color: #172a4e;
+    font-size: 19px;
+    font-weight: 700;
+}
+
+.current-booking-note {
+    margin: 24px 0 0;
+    padding: 17px;
+    border-radius: 14px;
+    background: #ffffff;
+    color: #34445e;
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+.proposed-consultation-card h2 {
+    margin-bottom: 20px;
+}
+
+.reschedule-field + .reschedule-time-field,
+.reschedule-time-field + .reschedule-field {
+    margin-top: 20px;
+}
+
+.reschedule-time-field {
+    min-width: 0;
+    margin-right: 0;
+    margin-left: 0;
+    padding: 0;
+    border: 0;
+}
+
+.reschedule-time-field legend {
+    margin-bottom: 9px;
+    padding: 0;
+}
+
+.reschedule-slot-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.reschedule-slot-option {
+    position: relative;
+    display: flex;
+    min-height: 58px;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 12px;
+    border: 1px solid #aebdc4;
+    border-radius: 14px;
+    background: #ffffff;
+    color: #1b2d4d;
+    cursor: pointer;
+    font-size: 16px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.reschedule-slot-option input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.reschedule-slot-option:has(input:checked) {
+    border-color: #20766d;
+    background: #20766d;
+    color: #ffffff;
+}
+
+.reschedule-slot-option:has(input:focus-visible) {
+    outline: 3px solid rgba(38, 119, 109, 0.3);
+    outline-offset: 2px;
+}
+
+.reschedule-slot-option[hidden] {
+    display: none;
+}
+
+.reschedule-no-date-match,
+.reschedule-empty-slots {
+    margin: 8px 0 0;
+    color: #53617b;
+    font-size: 14px;
+}
+
+.reschedule-field textarea {
+    min-height: 90px;
+    resize: vertical;
+}
+
+.reschedule-submit-row {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin-top: 24px;
+}
+
+.reschedule-submit-row p {
+    margin: 0;
+    color: #59677e;
+    font-size: 14px;
+}
+
+@media (max-width: 900px) {
+    .reschedule-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .current-booking-card {
+        min-height: 0;
+    }
+}
+
+@media (max-width: 600px) {
+    .slot-design-page {
+        min-height: auto;
+    }
+
+    .slot-design-heading {
+        margin-bottom: 20px;
+    }
+
+    .edit-slot-time-fields,
+    .reschedule-slot-options {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    .edit-slot-field input,
+    .reschedule-field input {
+        min-height: 54px;
+        padding: 12px 14px;
+        font-size: 16px;
+    }
+
+    .slot-design-actions {
+        align-items: stretch;
+    }
+
+    .slot-design-actions button,
+    .slot-design-actions a {
+        flex: 1 1 100%;
+    }
+
+    .reschedule-submit-row {
+        align-items: stretch;
+        flex-direction: column;
+    }
+}

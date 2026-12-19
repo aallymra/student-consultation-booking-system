@@ -1,10 +1,11 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
-from django.db.models import Exists, OuterRef
+from django.db import IntegrityError, transaction
+from django.db.models import Exists, OuterRef, Prefetch
 from django.contrib import messages
 
-from .models import ConsultationSlot, Booking, Lecturer
+from .models import ConsultationSlot, Booking, Lecturer, RescheduleRequest
 
 
 @login_required
@@ -35,12 +36,18 @@ def view_available_slots(request):
         slot=OuterRef("pk"),
         status__in=["Pending", "Approved"]
     )
+    pending_reschedule_requests = RescheduleRequest.objects.filter(
+        proposed_slot=OuterRef("pk"),
+        status="Pending"
+    )
 
     available_slots = ConsultationSlot.objects.annotate(
-        is_booked=Exists(active_bookings)
+        is_booked=Exists(active_bookings),
+        has_pending_reschedule=Exists(pending_reschedule_requests)
     ).filter(
         consultation_date__gte=today,
-        is_booked=False
+        is_booked=False,
+        has_pending_reschedule=False
     )
 
     if selected_lecturer:
@@ -102,22 +109,42 @@ def request_consultation(request, slot_id):
             messages.error(request, "Invalid consultation type.")
             return redirect("available_slots")
 
-        existing_booking = Booking.objects.filter(
-            slot=slot,
-            status__in=["Pending", "Approved"]
-        ).exists()
+        try:
+            with transaction.atomic():
+                slot = get_object_or_404(
+                    ConsultationSlot.objects.select_for_update(),
+                    id=slot_id,
+                )
+                if slot.consultation_date < timezone.localdate():
+                    messages.error(
+                        request,
+                        "This consultation slot has already passed."
+                    )
+                    return redirect("available_slots")
 
-        if existing_booking:
+                existing_booking = Booking.objects.filter(
+                    slot=slot,
+                    status__in=["Pending", "Approved"]
+                ).exists()
+                pending_reschedule = RescheduleRequest.objects.filter(
+                    proposed_slot=slot,
+                    status="Pending"
+                ).exists()
+
+                if existing_booking or pending_reschedule:
+                    messages.error(request, "This slot is no longer available.")
+                    return redirect("available_slots")
+
+                Booking.objects.create(
+                    student=request.user.student,
+                    slot=slot,
+                    purpose=purpose,
+                    notes=notes,
+                    consultation_type=consultation_type
+                )
+        except IntegrityError:
             messages.error(request, "This slot is no longer available.")
             return redirect("available_slots")
-
-        Booking.objects.create(
-            student=request.user.student,
-            slot=slot,
-            purpose=purpose,
-            notes=notes,
-            consultation_type=consultation_type
-        )
 
         messages.success(request, "Consultation request submitted successfully!")
         return redirect("available_slots")
@@ -134,12 +161,22 @@ def view_my_bookings(request):
     if not hasattr(request.user, "student"):
         return redirect("login")
 
+    pending_reschedule_requests = RescheduleRequest.objects.filter(
+        status="Pending"
+    ).select_related("proposed_slot")
+
     my_bookings = Booking.objects.filter(
         student=request.user.student
     ).select_related(
         "slot",
         "slot__lecturer",
         "slot__lecturer__user"
+    ).prefetch_related(
+        Prefetch(
+            "reschedule_requests",
+            queryset=pending_reschedule_requests,
+            to_attr="pending_reschedule_requests",
+        )
     ).order_by("-booking_date")
 
     context = {
@@ -175,6 +212,10 @@ def cancel_consultation(request, booking_id):
 
         booking.status = "Cancelled"
         booking.save()
+        RescheduleRequest.objects.filter(
+            booking=booking,
+            status="Pending"
+        ).update(status="Cancelled")
 
         messages.success(
             request,

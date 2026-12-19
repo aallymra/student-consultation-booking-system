@@ -90,7 +90,7 @@
                                         {% if booking.status == "Pending" %}
                                             <a href="{% url 'lecturer_booking_requests' %}">Review</a>
                                         {% elif booking.status == "Approved" %}
-                                            <a href="{% url 'lecturer_upcoming_consultations' %}">View</a>
+                                            <a href="{% url 'reschedule_booking' booking.id %}">Reschedule</a>
                                         {% else %}
                                             <a href="{% url 'edit_availability' slot.id %}">Edit</a>
                                             <form method="POST"

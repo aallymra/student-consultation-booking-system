@@ -73,6 +73,16 @@
                                 Mark as Completed
                             </button>
                         </form>
+                        {% with reschedule_request=booking.pending_reschedule_requests|first %}
+                            {% if reschedule_request %}
+                                <span class="reschedule-request-note">Reschedule request pending</span>
+                            {% else %}
+                                <a class="lecturer-reschedule-link"
+                                   href="{% url 'reschedule_booking' booking.id %}">
+                                    Request Reschedule
+                                </a>
+                            {% endif %}
+                        {% endwith %}
                     </div>
 
                 </div>

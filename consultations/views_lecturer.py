@@ -3,11 +3,12 @@ from datetime import datetime, time, timedelta
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.db import IntegrityError, transaction
 from django.db.models import Prefetch
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 
-from .models import ConsultationSlot, Booking
+from .models import ConsultationSlot, Booking, RescheduleRequest
 
 
 @login_required
@@ -210,6 +211,19 @@ def lecturer_booking_requests(request):
         bookings = bookings.filter(status=active_status)
     bookings = bookings.order_by("-booking_date")
 
+    pending_reschedule_requests = RescheduleRequest.objects.filter(
+        booking__slot__lecturer=lecturer,
+        booking__status="Approved",
+        requester_role="Student",
+        status="Pending",
+    ).select_related(
+        "booking",
+        "booking__student",
+        "booking__student__user",
+        "booking__slot",
+        "proposed_slot",
+    )
+
     today = timezone.localdate()
     week_start = today - timedelta(days=today.weekday())
     if today.weekday() >= 5:
@@ -258,6 +272,7 @@ def lecturer_booking_requests(request):
             ],
             "active_status": active_status,
             "weekly_availability": weekly_availability,
+            "pending_reschedule_requests": pending_reschedule_requests,
         }
     )
 
@@ -290,14 +305,42 @@ def update_booking_status(request, booking_id):
         return redirect("lecturer_booking_requests")
 
     if new_status == "Approved":
-        another_booking = Booking.objects.filter(
-            slot=booking.slot,
-            status="Approved"
-        ).exclude(id=booking.id).exists()
+        try:
+            with transaction.atomic():
+                ConsultationSlot.objects.select_for_update().get(
+                    pk=booking.slot_id
+                )
+                booking = Booking.objects.select_for_update().get(
+                    pk=booking.pk,
+                    slot_id=booking.slot_id,
+                )
+                if booking.status != "Pending":
+                    messages.error(
+                        request,
+                        "This request has already been processed.",
+                    )
+                    return redirect("lecturer_booking_requests")
 
-        if another_booking:
-            messages.error(request, "This slot has already been approved.")
+                another_booking = Booking.objects.filter(
+                    slot=booking.slot,
+                    status__in=["Pending", "Approved"]
+                ).exclude(id=booking.id).exists()
+                pending_reschedule = RescheduleRequest.objects.filter(
+                    proposed_slot=booking.slot,
+                    status="Pending"
+                ).exists()
+                if another_booking or pending_reschedule:
+                    messages.error(request, "This slot is no longer available.")
+                    return redirect("lecturer_booking_requests")
+
+                booking.status = "Approved"
+                booking.save(update_fields=["status"])
+        except IntegrityError:
+            messages.error(request, "This slot is no longer available.")
             return redirect("lecturer_booking_requests")
+
+        messages.success(request, "Booking request approved successfully.")
+        return redirect("lecturer_booking_requests")
 
     booking.status = new_status
     booking.save()
@@ -317,6 +360,9 @@ def lecturer_upcoming_consultations(request):
 
     lecturer = request.user.lecturer
 
+    pending_reschedule_requests = RescheduleRequest.objects.filter(
+        status="Pending"
+    )
     consultations = Booking.objects.filter(
         slot__lecturer=lecturer,
         status="Approved",
@@ -325,6 +371,12 @@ def lecturer_upcoming_consultations(request):
         "student",
         "student__user",
         "slot"
+    ).prefetch_related(
+        Prefetch(
+            "reschedule_requests",
+            queryset=pending_reschedule_requests,
+            to_attr="pending_reschedule_requests",
+        )
     ).order_by(
         "slot__consultation_date",
         "slot__start_time"
@@ -417,6 +469,10 @@ def complete_consultation(request, booking_id):
 
     booking.status = "Completed"
     booking.save()
+    RescheduleRequest.objects.filter(
+        booking=booking,
+        status="Pending"
+    ).update(status="Cancelled")
 
     messages.success(
         request,
@@ -444,11 +500,15 @@ def edit_availability(request, slot_id):
         slot=slot,
         status__in=["Pending", "Approved"]
     ).exists()
+    pending_reschedule = RescheduleRequest.objects.filter(
+        proposed_slot=slot,
+        status="Pending"
+    ).exists()
 
-    if active_booking:
+    if active_booking or pending_reschedule:
         messages.error(
             request,
-            "This slot cannot be edited because it has an active booking."
+            "This slot cannot be edited because it has an active booking or reschedule request."
         )
         return redirect("lecturer_availability")
 
@@ -545,11 +605,15 @@ def delete_availability(request, slot_id):
         slot=slot,
         status__in=["Pending", "Approved"]
     ).exists()
+    pending_reschedule = RescheduleRequest.objects.filter(
+        proposed_slot=slot,
+        status="Pending"
+    ).exists()
 
-    if active_booking:
+    if active_booking or pending_reschedule:
         messages.error(
             request,
-            "This slot cannot be deleted because it has an active booking."
+            "This slot cannot be deleted because it has an active booking or reschedule request."
         )
         return redirect("lecturer_availability")
 

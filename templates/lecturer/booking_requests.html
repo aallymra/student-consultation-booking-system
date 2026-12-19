@@ -100,6 +100,72 @@
         </table>
     </div>
 
+    {% if pending_reschedule_requests %}
+        <section class="lecturer-reschedule-requests">
+            <h2>Reschedule Requests</h2>
+            <div class="booking-requests-table-wrap">
+                <table class="booking-requests-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Student</th>
+                            <th scope="col">Current Consultation</th>
+                            <th scope="col">Proposed Slot</th>
+                            <th scope="col">Reason</th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for reschedule_request in pending_reschedule_requests %}
+                            <tr>
+                                <td>
+                                    <strong>{{ reschedule_request.booking.student.user.get_full_name|default:reschedule_request.booking.student.user.username }}</strong>
+                                    <small>{{ reschedule_request.booking.student.student_id }}</small>
+                                </td>
+                                <td>
+                                    <strong>{{ reschedule_request.booking.slot.consultation_date|date:"D, j M Y" }}</strong>
+                                    <small>{{ reschedule_request.booking.slot.start_time|date:"H:i" }}–{{ reschedule_request.booking.slot.end_time|date:"H:i A" }}</small>
+                                </td>
+                                <td>
+                                    <strong>{{ reschedule_request.proposed_slot.consultation_date|date:"D, j M Y" }}</strong>
+                                    <small>{{ reschedule_request.proposed_slot.start_time|date:"H:i" }}–{{ reschedule_request.proposed_slot.end_time|date:"H:i A" }}</small>
+                                </td>
+                                <td>
+                                    {% if reschedule_request.reason %}
+                                        {{ reschedule_request.reason }}
+                                    {% else %}
+                                        <span class="booking-request-no-action">No reason provided</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="booking-request-actions">
+                                        <form method="POST" action="{% url 'review_reschedule_request' reschedule_request.id %}">
+                                            {% csrf_token %}
+                                            <button class="booking-request-approve"
+                                                    type="submit"
+                                                    name="decision"
+                                                    value="Approve">
+                                                Approve
+                                            </button>
+                                        </form>
+                                        <form method="POST" action="{% url 'review_reschedule_request' reschedule_request.id %}">
+                                            {% csrf_token %}
+                                            <button class="booking-request-reject"
+                                                    type="submit"
+                                                    name="decision"
+                                                    value="Reject">
+                                                Reject
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    {% endif %}
+
     <section class="booking-weekly-availability" aria-labelledby="booking-weekly-title">
         <h2 id="booking-weekly-title">My Weekly Availability</h2>
         <p>Set and manage your consultation slots for the week.</p>

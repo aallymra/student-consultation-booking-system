@@ -1,9 +1,20 @@
 from . import views_lecturer
 from . import views_auth, views_student, views_lecturer
+from . import views_rescheduling
 from django.urls import path
 
 
 urlpatterns = [
+    path(
+        'reschedule/<int:booking_id>/',
+        views_rescheduling.reschedule_booking,
+        name='reschedule_booking'
+    ),
+    path(
+        'reschedule-request/<int:request_id>/respond/',
+        views_rescheduling.review_reschedule_request,
+        name='review_reschedule_request'
+    ),
     path(
     'lecturer/delete-availability/<int:slot_id>/',
     views_lecturer.delete_availability,

@@ -1,3 +1,429 @@
-from django.test import TestCase
+from datetime import timedelta
+from unittest.mock import patch
+from uuid import uuid4
 
-# Create your tests here.
+from django.contrib.auth.models import User
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from .models import Booking, ConsultationSlot, Lecturer, RescheduleRequest, Student
+
+
+class RescheduleWorkflowTests(TestCase):
+    def setUp(self):
+        suffix = uuid4().hex[:8]
+        self.student_user = User.objects.create_user(
+            username=f"student-{suffix}",
+            password="test-password",
+        )
+        self.student = Student.objects.create(
+            user=self.student_user,
+            student_id=f"S-{suffix}",
+        )
+        self.lecturer_user = User.objects.create_user(
+            username=f"lecturer-{suffix}",
+            password="test-password",
+        )
+        self.lecturer = Lecturer.objects.create(
+            user=self.lecturer_user,
+            lecturer_id=f"L-{suffix}",
+        )
+        self.now = timezone.now()
+        self.student_client = self.client_class()
+        self.student_client.force_login(self.student_user)
+        self.lecturer_client = self.client_class()
+        self.lecturer_client.force_login(self.lecturer_user)
+
+    def create_slot(self, start_time, lecturer=None):
+        end_time = start_time + timedelta(minutes=30)
+        return ConsultationSlot.objects.create(
+            lecturer=lecturer or self.lecturer,
+            consultation_date=start_time.date(),
+            start_time=start_time,
+            end_time=end_time,
+        )
+
+    def create_approved_booking(self, start_time):
+        slot = self.create_slot(start_time)
+        return Booking.objects.create(
+            student=self.student,
+            slot=slot,
+            purpose="Project discussion",
+            status="Approved",
+        )
+
+    def post_request(self, client, booking, proposed_slot, now=None, reason=""):
+        current_time = now or self.now
+        with patch(
+            "consultations.views_rescheduling.timezone.now",
+            return_value=current_time,
+        ):
+            return client.post(
+                reverse("reschedule_booking", args=[booking.id]),
+                {"slot_id": proposed_slot.id, "reason": reason},
+            )
+
+    def test_student_request_does_not_change_booking_until_lecturer_approves(self):
+        booking = self.create_approved_booking(
+            self.now + timedelta(hours=5)
+        )
+        proposed_slot = self.create_slot(self.now + timedelta(days=2))
+
+        response = self.post_request(
+            self.student_client,
+            booking,
+            proposed_slot,
+            reason="I have a timetable conflict.",
+        )
+
+        self.assertRedirects(response, reverse("my_bookings"))
+        booking.refresh_from_db()
+        self.assertNotEqual(booking.slot_id, proposed_slot.id)
+        reschedule_request = RescheduleRequest.objects.get(booking=booking)
+        self.assertEqual(reschedule_request.requester_role, "Student")
+        self.assertEqual(reschedule_request.status, "Pending")
+        self.assertEqual(reschedule_request.reason, "I have a timetable conflict.")
+        lecturer_response = self.lecturer_client.get(
+            reverse("lecturer_booking_requests")
+        )
+        self.assertContains(lecturer_response, "Reschedule Requests")
+        self.assertContains(lecturer_response, "I have a timetable conflict.")
+        self.assertContains(lecturer_response, "Approve")
+
+        response = self.lecturer_client.post(
+            reverse(
+                "review_reschedule_request",
+                args=[reschedule_request.id],
+            ),
+            {"decision": "Approve"},
+        )
+
+        self.assertRedirects(response, reverse("lecturer_booking_requests"))
+        booking.refresh_from_db()
+        self.assertEqual(booking.slot_id, proposed_slot.id)
+        reschedule_request.refresh_from_db()
+        self.assertEqual(reschedule_request.status, "Approved")
+
+    def test_rejection_keeps_original_booking_unchanged(self):
+        booking = self.create_approved_booking(
+            self.now + timedelta(hours=5)
+        )
+        original_slot_id = booking.slot_id
+        proposed_slot = self.create_slot(self.now + timedelta(days=2))
+        self.post_request(self.student_client, booking, proposed_slot)
+        reschedule_request = RescheduleRequest.objects.get(booking=booking)
+
+        self.lecturer_client.post(
+            reverse(
+                "review_reschedule_request",
+                args=[reschedule_request.id],
+            ),
+            {"decision": "Reject"},
+        )
+
+        booking.refresh_from_db()
+        reschedule_request.refresh_from_db()
+        self.assertEqual(booking.slot_id, original_slot_id)
+        self.assertEqual(reschedule_request.status, "Rejected")
+
+    def test_lecturer_can_request_reschedule_for_student_approval(self):
+        booking = self.create_approved_booking(
+            self.now + timedelta(hours=5)
+        )
+        original_slot_id = booking.slot_id
+        proposed_slot = self.create_slot(self.now + timedelta(days=2))
+
+        self.post_request(self.lecturer_client, booking, proposed_slot)
+        reschedule_request = RescheduleRequest.objects.get(booking=booking)
+        self.assertEqual(reschedule_request.requester_role, "Lecturer")
+        self.assertEqual(booking.slot_id, original_slot_id)
+        student_response = self.student_client.get(reverse("my_bookings"))
+        self.assertContains(student_response, "Approve change")
+
+        response = self.student_client.post(
+            reverse(
+                "review_reschedule_request",
+                args=[reschedule_request.id],
+            ),
+            {"decision": "Approve"},
+        )
+
+        self.assertRedirects(response, reverse("my_bookings"))
+        booking.refresh_from_db()
+        self.assertEqual(booking.slot_id, proposed_slot.id)
+
+    def test_two_hour_boundary_is_inclusive_for_both_roles(self):
+        booking = self.create_approved_booking(
+            self.now + timedelta(hours=2)
+        )
+        proposed_slot = self.create_slot(self.now + timedelta(days=2))
+
+        response = self.post_request(
+            self.student_client,
+            booking,
+            proposed_slot,
+            now=self.now,
+        )
+
+        self.assertRedirects(response, reverse("my_bookings"))
+        self.assertTrue(
+            RescheduleRequest.objects.filter(booking=booking).exists()
+        )
+
+        lecturer_boundary_booking = self.create_approved_booking(
+            self.now + timedelta(hours=2)
+        )
+        lecturer_boundary_proposal = self.create_slot(
+            self.now + timedelta(days=3)
+        )
+        self.post_request(
+            self.lecturer_client,
+            lecturer_boundary_booking,
+            lecturer_boundary_proposal,
+            now=self.now,
+        )
+        self.assertTrue(
+            RescheduleRequest.objects.filter(
+                booking=lecturer_boundary_booking
+            ).exists()
+        )
+
+        lecturer_booking = self.create_approved_booking(
+            self.now + timedelta(hours=2) - timedelta(seconds=1)
+        )
+        lecturer_proposal = self.create_slot(self.now + timedelta(days=4))
+        with patch(
+            "consultations.views_rescheduling.timezone.now",
+            return_value=self.now,
+        ):
+            response = self.lecturer_client.post(
+                reverse("reschedule_booking", args=[lecturer_booking.id]),
+                {"slot_id": lecturer_proposal.id},
+                follow=True,
+            )
+
+        self.assertContains(
+            response,
+            "Rescheduling is not allowed within 2 hours of the consultation.",
+        )
+        self.assertFalse(
+            RescheduleRequest.objects.filter(booking=lecturer_booking).exists()
+        )
+
+        student_booking = self.create_approved_booking(
+            self.now + timedelta(hours=2) - timedelta(seconds=1)
+        )
+        student_proposal = self.create_slot(self.now + timedelta(days=5))
+        response = self.post_request(
+            self.student_client,
+            student_booking,
+            student_proposal,
+            now=self.now,
+        )
+        self.assertRedirects(response, reverse("my_bookings"))
+        self.assertFalse(
+            RescheduleRequest.objects.filter(booking=student_booking).exists()
+        )
+
+    def test_approval_is_also_blocked_after_two_hour_window(self):
+        consultation_start = self.now + timedelta(hours=3)
+        booking = self.create_approved_booking(consultation_start)
+        original_slot_id = booking.slot_id
+        proposed_slot = self.create_slot(self.now + timedelta(days=2))
+
+        request_time = consultation_start - timedelta(hours=2)
+        self.post_request(
+            self.student_client,
+            booking,
+            proposed_slot,
+            now=request_time,
+        )
+        reschedule_request = RescheduleRequest.objects.get(booking=booking)
+
+        with patch(
+            "consultations.views_rescheduling.timezone.now",
+            return_value=consultation_start - timedelta(hours=1),
+        ):
+            response = self.lecturer_client.post(
+                reverse(
+                    "review_reschedule_request",
+                    args=[reschedule_request.id],
+                ),
+                {"decision": "Approve"},
+                follow=True,
+            )
+
+        self.assertContains(
+            response,
+            "Rescheduling is not allowed within 2 hours of the consultation.",
+        )
+        booking.refresh_from_db()
+        reschedule_request.refresh_from_db()
+        self.assertEqual(booking.slot_id, original_slot_id)
+        self.assertEqual(reschedule_request.status, "Cancelled")
+
+    def test_unavailable_proposed_slot_is_rejected(self):
+        booking = self.create_approved_booking(
+            self.now + timedelta(hours=5)
+        )
+        proposed_slot = self.create_slot(self.now + timedelta(days=2))
+        other_student_user = User.objects.create_user(
+            username=f"other-{uuid4().hex[:8]}",
+        )
+        other_student = Student.objects.create(
+            user=other_student_user,
+            student_id=f"S-{uuid4().hex[:8]}",
+        )
+        Booking.objects.create(
+            student=other_student,
+            slot=proposed_slot,
+            purpose="Already booked",
+            status="Approved",
+        )
+
+        response = self.student_client.post(
+            reverse("reschedule_booking", args=[booking.id]),
+            {"slot_id": proposed_slot.id},
+            follow=True,
+        )
+
+        self.assertContains(response, "That consultation slot is no longer available.")
+        self.assertFalse(
+            RescheduleRequest.objects.filter(booking=booking).exists()
+        )
+
+    def test_my_bookings_actions_follow_booking_status(self):
+        approved = self.create_approved_booking(
+            self.now + timedelta(hours=5)
+        )
+        pending = Booking.objects.create(
+            student=self.student,
+            slot=self.create_slot(self.now + timedelta(days=3)),
+            purpose="Pending consultation",
+            status="Pending",
+        )
+        rejected = Booking.objects.create(
+            student=self.student,
+            slot=self.create_slot(self.now + timedelta(days=4)),
+            purpose="Rejected consultation",
+            status="Rejected",
+        )
+
+        response = self.student_client.get(reverse("my_bookings"))
+
+        self.assertContains(response, "View Details", count=3)
+        self.assertContains(response, "Reschedule", count=1)
+        self.assertContains(response, "Cancel", count=1)
+        self.assertContains(
+            response,
+            reverse("reschedule_booking", args=[approved.id]),
+        )
+        self.assertNotContains(
+            response,
+            reverse("reschedule_booking", args=[pending.id]),
+        )
+        self.assertNotContains(
+            response,
+            reverse("reschedule_booking", args=[rejected.id]),
+        )
+
+    def test_reschedule_form_only_lists_free_slots_for_booking_lecturer(self):
+        booking = self.create_approved_booking(
+            self.now + timedelta(hours=5)
+        )
+        available_slot = self.create_slot(self.now + timedelta(days=2))
+        booked_slot = self.create_slot(self.now + timedelta(days=3))
+        other_student_user = User.objects.create_user(
+            username=f"other-{uuid4().hex[:8]}",
+        )
+        other_student = Student.objects.create(
+            user=other_student_user,
+            student_id=f"S-{uuid4().hex[:8]}",
+        )
+        Booking.objects.create(
+            student=other_student,
+            slot=booked_slot,
+            purpose="Already booked",
+            status="Pending",
+        )
+        other_lecturer_user = User.objects.create_user(
+            username=f"other-lecturer-{uuid4().hex[:8]}",
+        )
+        other_lecturer = Lecturer.objects.create(
+            user=other_lecturer_user,
+            lecturer_id=f"L-{uuid4().hex[:8]}",
+        )
+        other_lecturer_slot = self.create_slot(
+            self.now + timedelta(days=4),
+            lecturer=other_lecturer,
+        )
+
+        response = self.student_client.get(
+            reverse("reschedule_booking", args=[booking.id])
+        )
+
+        self.assertContains(response, "Current Booking")
+        self.assertContains(response, "Proposed New Consultation")
+        self.assertContains(response, "Reason for Rescheduling")
+        self.assertContains(response, f'value="{available_slot.id}"')
+        self.assertNotContains(response, f'value="{booked_slot.id}"')
+        self.assertNotContains(response, f'value="{other_lecturer_slot.id}"')
+
+    def test_edit_availability_page_keeps_existing_slot_fields(self):
+        slot = self.create_slot(self.now + timedelta(days=2))
+
+        response = self.lecturer_client.get(
+            reverse("edit_availability", args=[slot.id])
+        )
+
+        self.assertContains(response, "Edit Consultation Slot")
+        self.assertContains(response, 'name="consultation_date"')
+        self.assertContains(response, 'name="start_time"')
+        self.assertContains(response, 'name="end_time"')
+        self.assertContains(response, reverse("lecturer_availability"))
+
+    def test_availability_actions_follow_slot_booking_status(self):
+        approved = self.create_approved_booking(
+            self.now + timedelta(days=2)
+        )
+        pending_slot = self.create_slot(self.now + timedelta(days=3))
+        Booking.objects.create(
+            student=self.student,
+            slot=pending_slot,
+            purpose="Pending consultation",
+            status="Pending",
+        )
+        open_slot = self.create_slot(self.now + timedelta(days=4))
+
+        approved_response = self.lecturer_client.get(
+            reverse("lecturer_availability"),
+            {"date": approved.slot.consultation_date.isoformat()},
+        )
+        self.assertContains(
+            approved_response,
+            f'href="{reverse("reschedule_booking", args=[approved.id])}">Reschedule</a>',
+        )
+        self.assertNotContains(approved_response, ">View</a>")
+
+        pending_response = self.lecturer_client.get(
+            reverse("lecturer_availability"),
+            {"date": pending_slot.consultation_date.isoformat()},
+        )
+        self.assertContains(
+            pending_response,
+            f'href="{reverse("lecturer_booking_requests")}">Review</a>',
+        )
+
+        open_response = self.lecturer_client.get(
+            reverse("lecturer_availability"),
+            {"date": open_slot.consultation_date.isoformat()},
+        )
+        self.assertContains(
+            open_response,
+            f'href="{reverse("edit_availability", args=[open_slot.id])}">Edit</a>',
+        )
+        self.assertContains(
+            open_response,
+            f'action="{reverse("delete_availability", args=[open_slot.id])}"',
+        )

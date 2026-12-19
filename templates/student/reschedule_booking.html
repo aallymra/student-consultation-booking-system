@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+
+{% block title %}Reschedule Consultation{% endblock %}
+
+{% block content %}
+<section class="slot-design-page reschedule-page">
+    {% if requester_role == "Student" %}
+        <a class="slot-design-back-link" href="{% url 'my_bookings' %}">
+            ‹ Back to My Bookings
+        </a>
+    {% else %}
+        <a class="slot-design-back-link" href="{% url 'lecturer_upcoming_consultations' %}">
+            ‹ Back to Upcoming Consultations
+        </a>
+    {% endif %}
+
+    <header class="slot-design-heading">
+        <h1>Reschedule Consultation</h1>
+        <p>Request a new date and time for your consultation.</p>
+    </header>
+
+    <div class="reschedule-layout">
+        <section class="current-booking-card" aria-labelledby="current-booking-title">
+            <div class="current-booking-heading">
+                <h2 id="current-booking-title">Current Booking</h2>
+                <span class="current-booking-status">Approved</span>
+            </div>
+
+            <dl class="current-booking-details">
+                <div>
+                    <dt>Lecturer</dt>
+                    <dd>{{ booking.slot.lecturer.user.get_full_name|default:booking.slot.lecturer.user.username }}</dd>
+                </div>
+                <div>
+                    <dt>Date</dt>
+                    <dd>{{ booking.slot.consultation_date|date:"D, d M Y" }}</dd>
+                </div>
+                <div>
+                    <dt>Time</dt>
+                    <dd>{{ booking.slot.start_time|date:"g:i A" }}–{{ booking.slot.end_time|date:"g:i A" }}</dd>
+                </div>
+            </dl>
+
+            <p class="current-booking-note">
+                Your current booking stays unchanged until the request is approved.
+            </p>
+        </section>
+
+        <form class="proposed-consultation-card" method="POST">
+            {% csrf_token %}
+            <h2>Proposed New Consultation</h2>
+
+            <div class="reschedule-field">
+                <label for="reschedule-date">Select New Date</label>
+                <input
+                    type="date"
+                    id="reschedule-date"
+                    min="{{ available_slots.0.consultation_date|date:'Y-m-d' }}"
+                    {% if not available_slots %}disabled{% endif %}
+                    required
+                >
+            </div>
+
+            <fieldset class="reschedule-time-field">
+                <legend>Available Time Slots</legend>
+                {% if available_slots %}
+                    <div class="reschedule-slot-options" id="reschedule-slot-options">
+                        {% for slot in available_slots %}
+                            <label class="reschedule-slot-option"
+                                   data-slot-date="{{ slot.consultation_date|date:'Y-m-d' }}">
+                                <input type="radio" name="slot_id" value="{{ slot.id }}" required>
+                                <span>
+                                    {{ slot.start_time|date:"g:i A" }}–{{ slot.end_time|date:"g:i A" }}
+                                </span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                    <p class="reschedule-no-date-match" id="reschedule-no-date-match" hidden>
+                        Choose a date to view its available time slots.
+                    </p>
+                {% else %}
+                    <p class="reschedule-empty-slots">
+                        No available slots with this lecturer.
+                    </p>
+                {% endif %}
+            </fieldset>
+
+            <div class="reschedule-field">
+                <label for="reschedule-reason">Reason for Rescheduling</label>
+                <textarea
+                    id="reschedule-reason"
+                    name="reason"
+                    maxlength="500"
+                    rows="3"
+                    placeholder="Enter your reason..."
+                ></textarea>
+            </div>
+
+            <div class="reschedule-submit-row">
+                <div class="slot-design-actions">
+                    <button type="submit" {% if not available_slots %}disabled{% endif %}>
+                        Submit Request
+                    </button>
+                    {% if requester_role == "Student" %}
+                        <a href="{% url 'my_bookings' %}">Cancel</a>
+                    {% else %}
+                        <a href="{% url 'lecturer_upcoming_consultations' %}">Cancel</a>
+                    {% endif %}
+                </div>
+                <p>
+                    Pending until approved by the
+                    {% if requester_role == "Student" %}lecturer{% else %}student{% endif %}.
+                </p>
+            </div>
+        </form>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if available_slots %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const dateInput = document.getElementById("reschedule-date");
+    const options = Array.from(
+        document.querySelectorAll(".reschedule-slot-option")
+    );
+    const noDateMatch = document.getElementById("reschedule-no-date-match");
+
+    function filterSlots() {
+        const selectedDate = dateInput.value;
+        let visibleCount = 0;
+
+        options.forEach(function (option) {
+            const matches = selectedDate
+                && option.dataset.slotDate === selectedDate;
+            option.hidden = !matches;
+            if (!matches) {
+                option.querySelector("input").checked = false;
+            } else {
+                visibleCount += 1;
+            }
+        });
+
+        noDateMatch.hidden = Boolean(selectedDate && visibleCount > 0);
+        noDateMatch.textContent = selectedDate
+            ? "No available time slots for this date."
+            : "Choose a date to view its available time slots.";
+    }
+
+    dateInput.addEventListener("change", filterSlots);
+    filterSlots();
+});
+</script>
+{% endif %}
+{% endblock %}
