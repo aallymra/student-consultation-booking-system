@@ -1,4 +1,6 @@
+```django
 {% load static %}
+
 <header class="topbar">
     <div class="topbar-search" aria-hidden="true">
         <img src="{% static 'images/topbar-search-icon.svg' %}" alt="">
@@ -7,14 +9,44 @@
 
     <div class="topbar-account">
         <span class="topbar-account__name">{{ user.username }}</span>
+
         {% if user.student %}
-            <img class="topbar-account__avatar" src="{% static 'images/profile-student.png' %}" alt="">
+            <img
+                class="topbar-account__avatar"
+                src="{% static 'images/profile-student.png' %}"
+                alt="Student Profile"
+            >
+
         {% elif user.lecturer %}
-            <img class="topbar-account__avatar" src="{% static 'images/profile-lecturer.png' %}" alt="">
+
+            {% if user.username == "JareenJohan" %}
+                <img
+                    class="topbar-account__avatar"
+                    src="{% static 'images/jay.png' %}"
+                    alt="Dr. Jay Jareen Johan"
+                >
+
+            {% elif user.username == "shafika_izzati" %}
+                <img
+                    class="topbar-account__avatar"
+                    src="{% static 'images/shafikaizzati.png' %}"
+                    alt="Dr. Shafika Izzati"
+                >
+
+            {% else %}
+                <img
+                    class="topbar-account__avatar"
+                    src="{% static 'images/profile-lecturer.png' %}"
+                    alt="Lecturer Profile"
+                >
+            {% endif %}
+
         {% endif %}
+
         <form class="topbar-logout" method="POST" action="{% url 'logout' %}">
             {% csrf_token %}
             <button type="submit">Logout</button>
         </form>
-    </div>
+    </div>& ".\.venv\Scripts\python.exe" manage.py shell
 </header>
+```
