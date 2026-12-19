@@ -37,6 +37,20 @@ def student_dashboard(request):
     if not hasattr(request.user, "student"):
         return redirect("login")
 
+    student = request.user.student
+    today = timezone.localdate()
+
+    pending_count = Booking.objects.filter(
+        student=student,
+        status="Pending"
+    ).count()
+
+    upcoming_count = Booking.objects.filter(
+        student=student,
+        status="Approved",
+        slot__consultation_date__gte=today
+    ).count()
+
     profile_details = {
         "jay_jereen": {
             "display_name": "Dr. Jay Jereen Johann",
@@ -49,12 +63,14 @@ def student_dashboard(request):
             "image": "images/shafikaizzati.png",
         },
     }
+
     lecturers_by_username = {
         lecturer.user.username: lecturer
         for lecturer in Lecturer.objects.select_related("user").filter(
             user__username__in=profile_details
         )
     }
+
     lecturer_profiles = [
         {
             "lecturer": lecturers_by_username[username],
@@ -64,11 +80,13 @@ def student_dashboard(request):
         if username in lecturers_by_username
     ]
 
-    return render(
-        request,
-        "student/dashboard.html",
-        {"lecturer_profiles": lecturer_profiles},
-    )
+    context = {
+        "lecturer_profiles": lecturer_profiles,
+        "pending_count": pending_count,
+        "upcoming_count": upcoming_count,
+    }
+
+    return render(request, "student/dashboard.html", context)
 
 @login_required
 def lecturer_dashboard(request):
