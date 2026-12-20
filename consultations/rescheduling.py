@@ -28,18 +28,24 @@ def is_reschedule_slot_available(
         proposed_slot.lecturer_id != booking.slot.lecturer_id
         or proposed_slot.pk == booking.slot_id
         or proposed_slot.start_time <= now
+        or proposed_slot.end_time <= proposed_slot.start_time
     ):
         return False
 
-    if Booking.objects.filter(
-        slot=proposed_slot,
+    overlapping_bookings = Booking.objects.filter(
+        slot__lecturer=proposed_slot.lecturer,
         status__in=["Pending", "Approved"],
-    ).exists():
+        slot__start_time__lt=proposed_slot.end_time,
+        slot__end_time__gt=proposed_slot.start_time,
+    ).exclude(pk=booking.pk)
+    if overlapping_bookings.exists():
         return False
 
     pending_requests = RescheduleRequest.objects.filter(
-        proposed_slot=proposed_slot,
+        proposed_slot__lecturer=proposed_slot.lecturer,
         status="Pending",
+        proposed_slot__start_time__lt=proposed_slot.end_time,
+        proposed_slot__end_time__gt=proposed_slot.start_time,
     )
     if exclude_request is not None:
         pending_requests = pending_requests.exclude(pk=exclude_request.pk)

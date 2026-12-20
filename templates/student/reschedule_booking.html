@@ -16,7 +16,11 @@
 
     <header class="slot-design-heading">
         <h1>Reschedule Consultation</h1>
-        <p>Request a new date and time for your consultation.</p>
+        {% if requester_role == "Student" %}
+            <p>Request a new date and time for your consultation.</p>
+        {% else %}
+            <p>Update the approved consultation to a new date and time.</p>
+        {% endif %}
     </header>
 
     <div class="reschedule-layout">
@@ -28,8 +32,13 @@
 
             <dl class="current-booking-details">
                 <div>
-                    <dt>Lecturer</dt>
-                    <dd>{{ booking.slot.lecturer.user.get_full_name|default:booking.slot.lecturer.user.username }}</dd>
+                    {% if requester_role == "Lecturer" %}
+                        <dt>Student</dt>
+                        <dd>{{ booking.student.user.get_full_name|default:booking.student.user.username }}</dd>
+                    {% else %}
+                        <dt>Lecturer</dt>
+                        <dd>{{ booking.slot.lecturer.user.get_full_name|default:booking.slot.lecturer.user.username }}</dd>
+                    {% endif %}
                 </div>
                 <div>
                     <dt>Date</dt>
@@ -41,9 +50,15 @@
                 </div>
             </dl>
 
-            <p class="current-booking-note">
-                Your current booking stays unchanged until the request is approved.
-            </p>
+            {% if requester_role == "Student" %}
+                <p class="current-booking-note">
+                    Your current booking stays unchanged until the request is approved.
+                </p>
+            {% else %}
+                <p class="current-booking-note">
+                    The new date and time will be applied immediately. The student does not need to approve the change.
+                </p>
+            {% endif %}
         </section>
 
         <form class="proposed-consultation-card" method="POST">
@@ -98,19 +113,26 @@
 
             <div class="reschedule-submit-row">
                 <div class="slot-design-actions">
-                    <button type="submit" {% if not available_slots %}disabled{% endif %}>
-                        Submit Request
-                    </button>
+                    {% if requester_role == "Student" %}
+                        <button type="submit" {% if not available_slots %}disabled{% endif %}>
+                            Submit Request
+                        </button>
+                    {% else %}
+                        <button type="submit" {% if not available_slots %}disabled{% endif %}>
+                            Reschedule Now
+                        </button>
+                    {% endif %}
                     {% if requester_role == "Student" %}
                         <a href="{% url 'my_bookings' %}">Cancel</a>
                     {% else %}
                         <a href="{% url 'lecturer_upcoming_consultations' %}">Cancel</a>
                     {% endif %}
                 </div>
-                <p>
-                    Pending until approved by the
-                    {% if requester_role == "Student" %}lecturer{% else %}student{% endif %}.
-                </p>
+                {% if requester_role == "Student" %}
+                    <p>Pending until approved by the lecturer.</p>
+                {% else %}
+                    <p>The existing booking will remain approved and update immediately.</p>
+                {% endif %}
             </div>
         </form>
     </div>

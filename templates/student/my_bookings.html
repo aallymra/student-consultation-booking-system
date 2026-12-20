@@ -111,6 +111,13 @@
                                 </span>
                             {% endif %}
                         {% endwith %}
+                    {% with lecturer_reschedule=booking.lecturer_reschedules|first %}
+                        {% if lecturer_reschedule and lecturer_reschedule.proposed_slot_id == booking.slot_id and lecturer_reschedule.reason %}
+                            <span class="reschedule-request-note">
+                                Lecturer rescheduling reason: {{ lecturer_reschedule.reason }}
+                            </span>
+                        {% endif %}
+                    {% endwith %}
                     {% endif %}
                 </div>
 

@@ -1,7 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, F, OuterRef
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -38,17 +38,24 @@ def _booking_for_requester(booking_id, request, role, lock=False):
 
 def _available_slots_for_booking(booking, now):
     active_bookings = Booking.objects.filter(
-        slot=OuterRef("pk"),
+        slot__lecturer=OuterRef("lecturer_id"),
         status__in=["Pending", "Approved"],
+        slot__start_time__lt=OuterRef("end_time"),
+        slot__end_time__gt=OuterRef("start_time"),
+    ).exclude(
+        pk=booking.pk,
     )
     pending_reschedule_requests = RescheduleRequest.objects.filter(
-        proposed_slot=OuterRef("pk"),
+        proposed_slot__lecturer=OuterRef("lecturer_id"),
         status="Pending",
+        proposed_slot__start_time__lt=OuterRef("end_time"),
+        proposed_slot__end_time__gt=OuterRef("start_time"),
     )
     return ConsultationSlot.objects.filter(
         lecturer=booking.slot.lecturer,
         consultation_date__gte=timezone.localdate(),
         start_time__gt=now,
+        end_time__gt=F("start_time"),
     ).exclude(
         pk=booking.slot_id,
     ).annotate(
@@ -112,6 +119,16 @@ def reschedule_booking(request, booking_id):
                     messages.error(request, RESCHEDULE_TIME_LIMIT_MESSAGE)
                     return redirect(return_url)
 
+                if RescheduleRequest.objects.filter(
+                    booking=booking,
+                    status="Pending",
+                ).exists():
+                    messages.error(
+                        request,
+                        "A reschedule request is already awaiting approval.",
+                    )
+                    return redirect(return_url)
+
                 proposed_slot = ConsultationSlot.objects.select_for_update().filter(
                     pk=slot_id,
                     lecturer=booking.slot.lecturer,
@@ -130,23 +147,43 @@ def reschedule_booking(request, booking_id):
                     )
                     return redirect("reschedule_booking", booking_id=booking.id)
 
-                RescheduleRequest.objects.create(
-                    booking=booking,
-                    proposed_slot=proposed_slot,
-                    reason=reason,
-                    requester_role=role,
-                )
+                if role == "Lecturer":
+                    booking.slot = proposed_slot
+                    booking.save(update_fields=["slot"])
+                    RescheduleRequest.objects.create(
+                        booking=booking,
+                        proposed_slot=proposed_slot,
+                        reason=reason,
+                        requester_role=role,
+                        status="Approved",
+                    )
+                else:
+                    RescheduleRequest.objects.create(
+                        booking=booking,
+                        proposed_slot=proposed_slot,
+                        reason=reason,
+                        requester_role=role,
+                    )
         except IntegrityError:
-            messages.error(
-                request,
-                "A reschedule request is already awaiting approval for this booking or slot.",
-            )
+            if role == "Lecturer":
+                messages.error(request, "That consultation slot is no longer available.")
+            else:
+                messages.error(
+                    request,
+                    "A reschedule request is already awaiting approval for this booking or slot.",
+                )
             return redirect(return_url)
 
         if role == "Student":
-            messages.success(request, "Your reschedule request has been sent to the lecturer.")
+            messages.success(
+                request,
+                "Your reschedule request has been sent to the lecturer.",
+            )
         else:
-            messages.success(request, "Your reschedule request has been sent to the student.")
+            messages.success(
+                request,
+                "The consultation was rescheduled successfully.",
+            )
         return redirect(return_url)
 
     return render(

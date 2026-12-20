@@ -164,6 +164,10 @@ def view_my_bookings(request):
     pending_reschedule_requests = RescheduleRequest.objects.filter(
         status="Pending"
     ).select_related("proposed_slot")
+    lecturer_reschedules = RescheduleRequest.objects.filter(
+        status="Approved",
+        requester_role="Lecturer",
+    ).select_related("proposed_slot").order_by("-requested_at")
 
     my_bookings = Booking.objects.filter(
         student=request.user.student
@@ -176,7 +180,12 @@ def view_my_bookings(request):
             "reschedule_requests",
             queryset=pending_reschedule_requests,
             to_attr="pending_reschedule_requests",
-        )
+        ),
+        Prefetch(
+            "reschedule_requests",
+            queryset=lecturer_reschedules,
+            to_attr="lecturer_reschedules",
+        ),
     ).order_by("-booking_date")
 
     context = {
