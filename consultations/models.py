@@ -10,6 +10,7 @@ class Student(models.Model):
 class Lecturer(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     lecturer_id = models.CharField(max_length=20, unique=True)
+    schedule_lock = models.PositiveBigIntegerField(default=0, editable=False)
 
 class ConsultationSlot(models.Model):
     lecturer = models.ForeignKey(Lecturer, on_delete=models.CASCADE)

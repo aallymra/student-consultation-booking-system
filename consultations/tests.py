@@ -53,7 +53,15 @@ class RescheduleWorkflowTests(TestCase):
             status="Approved",
         )
 
-    def post_request(self, client, booking, proposed_slot, now=None, reason=""):
+    def post_request(
+        self,
+        client,
+        booking,
+        proposed_slot,
+        now=None,
+        reason="Schedule change",
+        follow=False,
+    ):
         current_time = now or self.now
         with patch(
             "consultations.views_rescheduling.timezone.now",
@@ -62,6 +70,7 @@ class RescheduleWorkflowTests(TestCase):
             return client.post(
                 reverse("reschedule_booking", args=[booking.id]),
                 {"slot_id": proposed_slot.id, "reason": reason},
+                follow=follow,
             )
 
     def test_student_request_does_not_change_booking_until_lecturer_approves(self):
@@ -175,6 +184,123 @@ class RescheduleWorkflowTests(TestCase):
         )
         self.assertNotContains(student_response, "Approve change")
 
+    def test_rescheduling_requires_a_reason_for_both_roles(self):
+        student_booking = self.create_approved_booking(
+            self.now + timedelta(hours=5)
+        )
+        student_proposal = self.create_slot(self.now + timedelta(days=2))
+        response = self.post_request(
+            self.student_client,
+            student_booking,
+            student_proposal,
+            reason="   ",
+            now=self.now,
+            follow=True,
+        )
+
+        self.assertContains(response, "Please provide a reason for rescheduling.")
+        student_booking.refresh_from_db()
+        self.assertNotEqual(student_booking.slot_id, student_proposal.id)
+        self.assertFalse(
+            RescheduleRequest.objects.filter(booking=student_booking).exists()
+        )
+
+        lecturer_booking = self.create_approved_booking(
+            self.now + timedelta(hours=6)
+        )
+        lecturer_proposal = self.create_slot(self.now + timedelta(days=3))
+        response = self.post_request(
+            self.lecturer_client,
+            lecturer_booking,
+            lecturer_proposal,
+            reason="",
+            now=self.now,
+            follow=True,
+        )
+
+        self.assertContains(response, "Please provide a reason for rescheduling.")
+        lecturer_booking.refresh_from_db()
+        self.assertNotEqual(lecturer_booking.slot_id, lecturer_proposal.id)
+        self.assertFalse(
+            RescheduleRequest.objects.filter(booking=lecturer_booking).exists()
+        )
+
+    def test_rejected_request_does_not_block_an_overlapping_new_proposal(self):
+        first_booking = self.create_approved_booking(
+            self.now + timedelta(hours=5)
+        )
+        first_proposal = self.create_slot(self.now + timedelta(days=2))
+        self.post_request(
+            self.student_client,
+            first_booking,
+            first_proposal,
+        )
+        rejected_request = RescheduleRequest.objects.get(booking=first_booking)
+        rejected_request.status = "Rejected"
+        rejected_request.save(update_fields=["status"])
+
+        second_booking = self.create_approved_booking(
+            self.now + timedelta(hours=6)
+        )
+        overlapping_proposal = self.create_slot(
+            first_proposal.start_time + timedelta(minutes=15)
+        )
+        response = self.post_request(
+            self.lecturer_client,
+            second_booking,
+            overlapping_proposal,
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("lecturer_upcoming_consultations"),
+        )
+        second_booking.refresh_from_db()
+        self.assertEqual(second_booking.slot_id, overlapping_proposal.id)
+
+    def test_normal_booking_cannot_overlap_a_pending_reschedule_proposal(self):
+        booking = self.create_approved_booking(
+            self.now + timedelta(hours=5)
+        )
+        proposed_slot = self.create_slot(self.now + timedelta(days=2))
+        self.post_request(self.student_client, booking, proposed_slot)
+        overlapping_slot = self.create_slot(
+            proposed_slot.start_time + timedelta(minutes=15)
+        )
+
+        response = self.student_client.post(
+            reverse("request_consultation", args=[overlapping_slot.id]),
+            {
+                "purpose": "Project discussion",
+                "consultation_type": "Online",
+            },
+            follow=True,
+        )
+
+        self.assertContains(response, "This slot is no longer available.")
+        self.assertFalse(Booking.objects.filter(slot=overlapping_slot).exists())
+
+    def test_past_time_today_cannot_be_booked(self):
+        past_slot = self.create_slot(
+            timezone.localtime(self.now) - timedelta(minutes=5)
+        )
+
+        with patch(
+            "consultations.views_student.timezone.now",
+            return_value=self.now,
+        ):
+            response = self.student_client.post(
+                reverse("request_consultation", args=[past_slot.id]),
+                {
+                    "purpose": "Project discussion",
+                    "consultation_type": "Online",
+                },
+                follow=True,
+            )
+
+        self.assertContains(response, "This consultation slot has already passed.")
+        self.assertFalse(Booking.objects.filter(slot=past_slot).exists())
+
     def test_lecturer_rescheduling_rejects_overlapping_active_booking(self):
         booking = self.create_approved_booking(
             self.now + timedelta(hours=5)
@@ -202,7 +328,7 @@ class RescheduleWorkflowTests(TestCase):
 
         response = self.lecturer_client.post(
             reverse("reschedule_booking", args=[booking.id]),
-            {"slot_id": proposed_slot.id},
+            {"slot_id": proposed_slot.id, "reason": "Schedule change"},
             follow=True,
         )
 
@@ -347,7 +473,7 @@ class RescheduleWorkflowTests(TestCase):
 
         response = self.student_client.post(
             reverse("reschedule_booking", args=[booking.id]),
-            {"slot_id": proposed_slot.id},
+            {"slot_id": proposed_slot.id, "reason": "Schedule change"},
             follow=True,
         )
 

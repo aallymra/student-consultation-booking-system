@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 
 from .models import ConsultationSlot, Booking, RescheduleRequest
+from .rescheduling import lock_lecturer_schedule
 
 
 @login_required
@@ -55,29 +56,35 @@ def lecturer_availability(request):
             datetime.combine(date_value, end_value)
         )
 
+        if start_datetime <= timezone.now():
+            messages.error(request, "Please select a future date and time.")
+            return redirect("lecturer_availability")
+
         if end_datetime <= start_datetime:
             messages.error(request, "End time must be after start time.")
             return redirect("lecturer_availability")
 
-        overlapping_slots = ConsultationSlot.objects.filter(
-            lecturer=lecturer,
-            start_time__lt=end_datetime,
-            end_time__gt=start_datetime
-        )
-
-        if overlapping_slots.exists():
-            messages.error(
-                request,
-                "You already have a slot during this time."
+        with transaction.atomic():
+            lock_lecturer_schedule(lecturer.pk)
+            overlapping_slots = ConsultationSlot.objects.filter(
+                lecturer=lecturer,
+                start_time__lt=end_datetime,
+                end_time__gt=start_datetime
             )
-            return redirect("lecturer_availability")
 
-        ConsultationSlot.objects.create(
-            lecturer=lecturer,
-            consultation_date=date_value,
-            start_time=start_datetime,
-            end_time=end_datetime
-        )
+            if overlapping_slots.exists():
+                messages.error(
+                    request,
+                    "You already have a slot during this time."
+                )
+                return redirect("lecturer_availability")
+
+            ConsultationSlot.objects.create(
+                lecturer=lecturer,
+                consultation_date=date_value,
+                start_time=start_datetime,
+                end_time=end_datetime
+            )
 
         messages.success(request, "Consultation slot added successfully!")
         return redirect(
@@ -547,6 +554,10 @@ def edit_availability(request, slot_id):
             datetime.combine(date_value, end_value)
         )
 
+        if start_datetime <= timezone.now():
+            messages.error(request, "Please select a future date and time.")
+            return redirect("lecturer_availability")
+
         if end_datetime <= start_datetime:
             messages.error(
                 request,
@@ -554,23 +565,45 @@ def edit_availability(request, slot_id):
             )
             return redirect("lecturer_availability")
 
-        overlapping_slots = ConsultationSlot.objects.filter(
-            lecturer=lecturer,
-            start_time__lt=end_datetime,
-            end_time__gt=start_datetime
-        ).exclude(id=slot.id)
-
-        if overlapping_slots.exists():
-            messages.error(
-                request,
-                "You already have another slot during this time."
+        with transaction.atomic():
+            lock_lecturer_schedule(lecturer.pk)
+            slot = get_object_or_404(
+                ConsultationSlot.objects.select_for_update(),
+                id=slot_id,
+                lecturer=lecturer,
             )
-            return redirect("lecturer_availability")
+            active_booking = Booking.objects.filter(
+                slot=slot,
+                status__in=["Pending", "Approved"]
+            ).exists()
+            pending_reschedule = RescheduleRequest.objects.filter(
+                proposed_slot=slot,
+                status="Pending"
+            ).exists()
+            if active_booking or pending_reschedule:
+                messages.error(
+                    request,
+                    "This slot cannot be edited because it has an active booking or reschedule request."
+                )
+                return redirect("lecturer_availability")
 
-        slot.consultation_date = date_value
-        slot.start_time = start_datetime
-        slot.end_time = end_datetime
-        slot.save()
+            overlapping_slots = ConsultationSlot.objects.filter(
+                lecturer=lecturer,
+                start_time__lt=end_datetime,
+                end_time__gt=start_datetime
+            ).exclude(id=slot.id)
+
+            if overlapping_slots.exists():
+                messages.error(
+                    request,
+                    "You already have another slot during this time."
+                )
+                return redirect("lecturer_availability")
+
+            slot.consultation_date = date_value
+            slot.start_time = start_datetime
+            slot.end_time = end_datetime
+            slot.save()
 
         messages.success(
             request,
@@ -595,29 +628,30 @@ def delete_availability(request, slot_id):
 
     lecturer = request.user.lecturer
 
-    slot = get_object_or_404(
-        ConsultationSlot,
-        id=slot_id,
-        lecturer=lecturer
-    )
-
-    active_booking = Booking.objects.filter(
-        slot=slot,
-        status__in=["Pending", "Approved"]
-    ).exists()
-    pending_reschedule = RescheduleRequest.objects.filter(
-        proposed_slot=slot,
-        status="Pending"
-    ).exists()
-
-    if active_booking or pending_reschedule:
-        messages.error(
-            request,
-            "This slot cannot be deleted because it has an active booking or reschedule request."
+    with transaction.atomic():
+        lock_lecturer_schedule(lecturer.pk)
+        slot = get_object_or_404(
+            ConsultationSlot.objects.select_for_update(),
+            id=slot_id,
+            lecturer=lecturer,
         )
-        return redirect("lecturer_availability")
+        active_booking = Booking.objects.filter(
+            slot=slot,
+            status__in=["Pending", "Approved"]
+        ).exists()
+        pending_reschedule = RescheduleRequest.objects.filter(
+            proposed_slot=slot,
+            status="Pending"
+        ).exists()
 
-    slot.delete()
+        if active_booking or pending_reschedule:
+            messages.error(
+                request,
+                "This slot cannot be deleted because it has an active booking or reschedule request."
+            )
+            return redirect("lecturer_availability")
+
+        slot.delete()
 
     messages.success(
         request,

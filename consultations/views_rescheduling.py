@@ -10,6 +10,7 @@ from .rescheduling import (
     RESCHEDULE_TIME_LIMIT_MESSAGE,
     is_reschedule_slot_available,
     is_rescheduling_allowed,
+    lock_lecturer_schedule,
 )
 
 
@@ -95,6 +96,9 @@ def reschedule_booking(request, booking_id):
 
     if request.method == "POST":
         reason = (request.POST.get("reason") or "").strip()
+        if not reason:
+            messages.error(request, "Please provide a reason for rescheduling.")
+            return redirect("reschedule_booking", booking_id=booking.id)
         if len(reason) > 500:
             messages.error(
                 request,
@@ -109,6 +113,7 @@ def reschedule_booking(request, booking_id):
 
         try:
             with transaction.atomic():
+                lock_lecturer_schedule(booking.slot.lecturer_id)
                 booking = _booking_for_requester(
                     booking_id,
                     request,
@@ -224,7 +229,17 @@ def review_reschedule_request(request, request_id):
         request_filter["booking__slot__lecturer"] = request.user.lecturer
         return_url = "lecturer_booking_requests"
 
+    reschedule_request = get_object_or_404(
+        RescheduleRequest.objects.select_related(
+            "booking",
+            "booking__slot",
+            "proposed_slot",
+        ),
+        **request_filter,
+    )
+
     with transaction.atomic():
+        lock_lecturer_schedule(reschedule_request.booking.slot.lecturer_id)
         reschedule_request = get_object_or_404(
             RescheduleRequest.objects.select_for_update().select_related(
                 "booking",

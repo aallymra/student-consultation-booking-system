@@ -2,10 +2,11 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.utils import timezone
 from django.db import IntegrityError, transaction
-from django.db.models import Exists, OuterRef, Prefetch
+from django.db.models import Exists, F, OuterRef, Prefetch
 from django.contrib import messages
 
 from .models import ConsultationSlot, Booking, Lecturer, RescheduleRequest
+from .rescheduling import has_schedule_conflict, lock_lecturer_schedule
 
 
 @login_required
@@ -15,6 +16,7 @@ def view_available_slots(request):
         return redirect("login")
 
     today = timezone.localdate()
+    now = timezone.now()
 
     lecturers = Lecturer.objects.select_related(
         "user"
@@ -33,12 +35,16 @@ def view_available_slots(request):
         selected_lecturer = lecturers.first()
 
     active_bookings = Booking.objects.filter(
-        slot=OuterRef("pk"),
-        status__in=["Pending", "Approved"]
+        slot__lecturer_id=OuterRef("lecturer_id"),
+        status__in=["Pending", "Approved"],
+        slot__start_time__lt=OuterRef("end_time"),
+        slot__end_time__gt=OuterRef("start_time"),
     )
     pending_reschedule_requests = RescheduleRequest.objects.filter(
-        proposed_slot=OuterRef("pk"),
-        status="Pending"
+        proposed_slot__lecturer_id=OuterRef("lecturer_id"),
+        status="Pending",
+        proposed_slot__start_time__lt=OuterRef("end_time"),
+        proposed_slot__end_time__gt=OuterRef("start_time"),
     )
 
     available_slots = ConsultationSlot.objects.annotate(
@@ -46,6 +52,8 @@ def view_available_slots(request):
         has_pending_reschedule=Exists(pending_reschedule_requests)
     ).filter(
         consultation_date__gte=today,
+        start_time__gt=now,
+        end_time__gt=F("start_time"),
         is_booked=False,
         has_pending_reschedule=False
     )
@@ -88,7 +96,10 @@ def request_consultation(request, slot_id):
         id=slot_id
     )
 
-    if slot.consultation_date < timezone.localdate():
+    if (
+        slot.consultation_date < timezone.localdate()
+        or slot.start_time <= timezone.now()
+    ):
         messages.error(
             request,
             "This consultation slot has already passed."
@@ -111,27 +122,24 @@ def request_consultation(request, slot_id):
 
         try:
             with transaction.atomic():
+                lecturer_id = slot.lecturer_id
+                lock_lecturer_schedule(lecturer_id)
                 slot = get_object_or_404(
                     ConsultationSlot.objects.select_for_update(),
                     id=slot_id,
+                    lecturer_id=lecturer_id,
                 )
-                if slot.consultation_date < timezone.localdate():
+                if (
+                    slot.consultation_date < timezone.localdate()
+                    or slot.start_time <= timezone.now()
+                ):
                     messages.error(
                         request,
                         "This consultation slot has already passed."
                     )
                     return redirect("available_slots")
 
-                existing_booking = Booking.objects.filter(
-                    slot=slot,
-                    status__in=["Pending", "Approved"]
-                ).exists()
-                pending_reschedule = RescheduleRequest.objects.filter(
-                    proposed_slot=slot,
-                    status="Pending"
-                ).exists()
-
-                if existing_booking or pending_reschedule:
+                if has_schedule_conflict(slot):
                     messages.error(request, "This slot is no longer available.")
                     return redirect("available_slots")
 

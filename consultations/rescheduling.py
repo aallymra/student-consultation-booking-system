@@ -1,14 +1,23 @@
 from datetime import timedelta
 
+from django.db.models import F
 from django.utils import timezone
 
-from .models import Booking, RescheduleRequest
+from .models import Booking, Lecturer, RescheduleRequest
 
 
 RESCHEDULE_TIME_LIMIT = timedelta(hours=2)
 RESCHEDULE_TIME_LIMIT_MESSAGE = (
     "Rescheduling is not allowed within 2 hours of the consultation."
 )
+
+
+def lock_lecturer_schedule(lecturer_id):
+    updated = Lecturer.objects.filter(pk=lecturer_id).update(
+        schedule_lock=F("schedule_lock") + 1,
+    )
+    if not updated:
+        raise Lecturer.DoesNotExist(f"Lecturer {lecturer_id} does not exist.")
 
 
 def is_rescheduling_allowed(booking, now=None):
@@ -32,17 +41,31 @@ def is_reschedule_slot_available(
     ):
         return False
 
+    return not has_schedule_conflict(
+        proposed_slot,
+        exclude_booking=booking,
+        exclude_request=exclude_request,
+    )
+
+
+def has_schedule_conflict(
+    proposed_slot,
+    exclude_booking=None,
+    exclude_request=None,
+):
     overlapping_bookings = Booking.objects.filter(
-        slot__lecturer=proposed_slot.lecturer,
+        slot__lecturer_id=proposed_slot.lecturer_id,
         status__in=["Pending", "Approved"],
         slot__start_time__lt=proposed_slot.end_time,
         slot__end_time__gt=proposed_slot.start_time,
-    ).exclude(pk=booking.pk)
+    )
+    if exclude_booking is not None:
+        overlapping_bookings = overlapping_bookings.exclude(pk=exclude_booking.pk)
     if overlapping_bookings.exists():
-        return False
+        return True
 
     pending_requests = RescheduleRequest.objects.filter(
-        proposed_slot__lecturer=proposed_slot.lecturer,
+        proposed_slot__lecturer_id=proposed_slot.lecturer_id,
         status="Pending",
         proposed_slot__start_time__lt=proposed_slot.end_time,
         proposed_slot__end_time__gt=proposed_slot.start_time,
@@ -50,4 +73,4 @@ def is_reschedule_slot_available(
     if exclude_request is not None:
         pending_requests = pending_requests.exclude(pk=exclude_request.pk)
 
-    return not pending_requests.exists()
+    return pending_requests.exists()
