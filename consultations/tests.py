@@ -1,13 +1,121 @@
+import re
 from datetime import timedelta
 from unittest.mock import patch
 from uuid import uuid4
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 
 from .models import Booking, ConsultationSlot, Lecturer, RescheduleRequest, Student
+
+
+class LoginCsrfTests(TestCase):
+    def setUp(self):
+        suffix = uuid4().hex[:8]
+        self.student_user = User.objects.create_user(
+            username=f"login-student-{suffix}",
+            password="test-password",
+        )
+        Student.objects.create(
+            user=self.student_user,
+            student_id=f"LS-{suffix}",
+        )
+        self.lecturer_user = User.objects.create_user(
+            username=f"login-lecturer-{suffix}",
+            password="test-password",
+        )
+        Lecturer.objects.create(
+            user=self.lecturer_user,
+            lecturer_id=f"LL-{suffix}",
+        )
+
+    def test_empty_and_invalid_credentials_show_messages(self):
+        cases = (
+            ("", "test-password", "Please enter both username and password."),
+            ("login-student", "", "Please enter both username and password."),
+            ("not-a-user", "wrong-password", "Invalid username or password."),
+        )
+
+        for username, password, expected_message in cases:
+            with self.subTest(username=username, password=bool(password)):
+                client = Client(enforce_csrf_checks=True)
+                login_page = client.get(reverse("login"))
+                token_match = re.search(
+                    rb'name="csrfmiddlewaretoken" value="([^"]+)"',
+                    login_page.content,
+                )
+                self.assertIsNotNone(token_match)
+
+                response = client.post(
+                    reverse("login"),
+                    {
+                        "username": username,
+                        "password": password,
+                        "csrfmiddlewaretoken": token_match.group(1).decode(),
+                    },
+                )
+
+                self.assertContains(response, expected_message)
+
+    def test_login_csrf_token_accepts_both_user_roles_and_page_is_not_cached(self):
+        login_cases = (
+            (self.student_user, "student_dashboard"),
+            (self.lecturer_user, "lecturer_dashboard"),
+        )
+
+        for user, destination in login_cases:
+            with self.subTest(role=destination):
+                client = Client(enforce_csrf_checks=True)
+                login_page = client.get(reverse("login"))
+
+                self.assertEqual(login_page.status_code, 200)
+                self.assertIn("no-store", login_page["Cache-Control"])
+                self.assertIn("csrftoken", client.cookies)
+                token_match = re.search(
+                    rb'name="csrfmiddlewaretoken" value="([^"]+)"',
+                    login_page.content,
+                )
+                self.assertIsNotNone(token_match)
+
+                response = client.post(
+                    reverse("login"),
+                    {
+                        "username": user.username,
+                        "password": "test-password",
+                        "csrfmiddlewaretoken": token_match.group(1).decode(),
+                    },
+                    follow=True,
+                )
+
+                self.assertRedirects(
+                    response,
+                    reverse(destination),
+                )
+                self.assertIn("_auth_user_id", client.session)
+
+    def test_login_still_rejects_a_token_from_another_cookie(self):
+        token_client = Client(enforce_csrf_checks=True)
+        token_page = token_client.get(reverse("login"))
+        token_match = re.search(
+            rb'name="csrfmiddlewaretoken" value="([^"]+)"',
+            token_page.content,
+        )
+        self.assertIsNotNone(token_match)
+
+        other_client = Client(enforce_csrf_checks=True)
+        other_client.get(reverse("login"))
+        response = other_client.post(
+            reverse("login"),
+            {
+                "username": self.student_user.username,
+                "password": "test-password",
+                "csrfmiddlewaretoken": token_match.group(1).decode(),
+            },
+        )
+
+        self.assertEqual(response.status_code, 403)
 
 
 class RescheduleWorkflowTests(TestCase):

@@ -3,14 +3,20 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 
 from .models import Booking, ConsultationSlot, Lecturer
 
 
+@never_cache
 def login_view(request):
     if request.method == 'POST':
-        username = request.POST.get("username")
-        password = request.POST.get("password")
+        username = (request.POST.get("username") or "").strip()
+        password = request.POST.get("password") or ""
+
+        if not username or not password:
+            messages.error(request, "Please enter both username and password.")
+            return render(request, "auth/login.html")
 
         user = authenticate(
             request,
