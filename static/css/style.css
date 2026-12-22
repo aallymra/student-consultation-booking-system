@@ -393,6 +393,7 @@ a {
     display: block;
     width: 60px;
     height: 60px;
+    background-color: #ffffff;
     border: 2px solid rgba(255, 255, 255, 0.85);
     border-radius: 50%;
     object-fit: cover;
@@ -2402,10 +2403,14 @@ body:has(.login-screen) {
 }
 
 .booking-request-reject {
-    background: #fde7eb;
-    color: #a4354b;
+    background: #dc3545;
+    color: #ffffff;
 }
 
+.booking-request-reject:hover {
+    background: #bb2d3b;
+    color: #ffffff;
+}
 .booking-request-view {
     color: var(--teal);
     font-size: 10px;
@@ -3106,4 +3111,17 @@ body:has(.slot-design-page) .page-content {
         align-items: stretch;
         flex-direction: column;
     }
+}
+/* FORCE REJECT BUTTON TO RED */
+button.booking-request-reject,
+button.booking-request-reject:visited {
+    background-color: #dc3545 !important;
+    color: #ffffff !important;
+    border: 1px solid #dc3545 !important;
+}
+
+button.booking-request-reject:hover {
+    background-color: #bb2d3b !important;
+    color: #ffffff !important;
+    border-color: #bb2d3b !important;
 }
