@@ -250,7 +250,10 @@ class ConsultationDetailsTests(TestCase):
         )
         self.assertEqual(self.booking.notes, "Bring the final draft.")
 
-        response = self.client.get(reverse("lecturer_upcoming_consultations"))
+        response = self.client.get(
+            reverse("lecturer_upcoming_consultations"),
+            {"details": self.booking.id},
+        )
         self.assertContains(response, "https://meet.example.com/updated")
         self.assertContains(response, "Bring the final draft.")
 
@@ -274,7 +277,10 @@ class ConsultationDetailsTests(TestCase):
             "Bring the final draft to the office.",
         )
 
-        response = self.client.get(reverse("lecturer_upcoming_consultations"))
+        response = self.client.get(
+            reverse("lecturer_upcoming_consultations"),
+            {"details": self.booking.id},
+        )
         self.assertContains(response, "Room 12, Block A")
         self.assertContains(response, "Bring the final draft to the office.")
 
@@ -321,6 +327,107 @@ class ConsultationDetailsTests(TestCase):
         other_booking.refresh_from_db()
         self.assertEqual(other_booking.meeting_link, "")
         self.assertEqual(other_booking.notes, "")
+
+    def test_selecting_and_saving_details_targets_only_selected_booking(self):
+        second_user = User.objects.create_user(
+            username=f"second-details-student-{uuid4().hex[:8]}",
+            first_name="Second",
+            last_name="Student",
+        )
+        second_student = Student.objects.create(
+            user=second_user,
+            student_id=f"SCD-{uuid4().hex[:8]}",
+        )
+        start_time = self.booking.slot.start_time + timedelta(hours=2)
+        second_slot = ConsultationSlot.objects.create(
+            lecturer=self.lecturer,
+            consultation_date=start_time.date(),
+            start_time=start_time,
+            end_time=start_time + timedelta(hours=1),
+        )
+        second_booking = Booking.objects.create(
+            student=second_student,
+            slot=second_slot,
+            purpose="Second discussion",
+            consultation_type="Face-to-face",
+            location="Old location",
+            notes="Second booking notes",
+            status="Approved",
+        )
+        self.booking.meeting_link = "https://meet.example.com/first"
+        self.booking.notes = "First booking notes"
+        self.booking.save(update_fields=["meeting_link", "notes"])
+
+        response = self.client.get(
+            reverse("lecturer_upcoming_consultations"),
+            {"details": second_booking.id},
+        )
+
+        self.assertEqual(response.context["selected_booking"], second_booking)
+        self.assertContains(response, "Second Student")
+        self.assertContains(response, "Face-to-face")
+        self.assertContains(response, "Old location")
+        self.assertContains(response, "Second booking notes")
+        self.assertNotContains(response, "First booking notes")
+
+        response = self.client.post(
+            reverse(
+                "update_consultation_details",
+                args=[second_booking.id],
+            ),
+            {
+                "meeting_link": "",
+                "location": "New location",
+                "notes": "Updated second booking notes",
+            },
+            follow=True,
+        )
+
+        self.assertContains(response, "Consultation details updated successfully!")
+        self.assertEqual(
+            response.redirect_chain[-1][0],
+            f"{reverse('lecturer_upcoming_consultations')}"
+            f"?details={second_booking.id}#consultation-details-form",
+        )
+        self.booking.refresh_from_db()
+        second_booking.refresh_from_db()
+        self.assertEqual(
+            self.booking.meeting_link,
+            "https://meet.example.com/first",
+        )
+        self.assertEqual(self.booking.notes, "First booking notes")
+        self.assertEqual(second_booking.location, "New location")
+        self.assertEqual(
+            second_booking.notes,
+            "Updated second booking notes",
+        )
+        self.assertEqual(response.context["selected_booking"], second_booking)
+
+    def test_non_approved_booking_cannot_be_selected_for_details(self):
+        pending_slot = ConsultationSlot.objects.create(
+            lecturer=self.lecturer,
+            consultation_date=self.booking.slot.consultation_date,
+            start_time=self.booking.slot.start_time + timedelta(hours=2),
+            end_time=self.booking.slot.end_time + timedelta(hours=2),
+        )
+        pending_booking = Booking.objects.create(
+            student=self.student,
+            slot=pending_slot,
+            purpose="Pending discussion",
+            status="Pending",
+        )
+
+        response = self.client.get(
+            reverse("lecturer_upcoming_consultations"),
+            {"details": pending_booking.id},
+            follow=True,
+        )
+
+        self.assertContains(
+            response,
+            "Choose one of your approved consultations to provide details.",
+        )
+        self.assertIsNone(response.context["selected_booking"])
 
 
 class CompleteConsultationTests(TestCase):

@@ -64,6 +64,10 @@
                     </div>
 
                     <div>
+                        <a class="lecturer-reschedule-link"
+                           href="?details={{ booking.id }}#consultation-details-form">
+                            Provide Details
+                        </a>
                         <form method="POST"
                               action="{% url 'complete_consultation' booking.id %}">
                             {% csrf_token %}
@@ -108,45 +112,42 @@
             </div>
 
             <!-- Provide Consultation Details -->
-            <div class="consultation-details-form">
+            <div class="consultation-details-form" id="consultation-details-form">
 
                 <h2>Provide Consultation Details</h2>
 
-                {% if consultations %}
-
-                    {% for booking in consultations %}
-
-                        {% if forloop.first %}
+                {% if selected_booking %}
 
                         <p class="consultation-session-info">
-                            {{ booking.student.user.get_full_name|default:booking.student.user.username }}
-                            &nbsp;&middot;&nbsp; {{ booking.slot.consultation_date|date:"D, j M Y" }}
-                            &nbsp;&middot;&nbsp; {{ booking.slot.start_time|time:"h:i" }}&ndash;{{ booking.slot.end_time|time:"h:i A" }}
+                            {{ selected_booking.student.user.get_full_name|default:selected_booking.student.user.username }}
+                            &nbsp;&middot;&nbsp; {{ selected_booking.slot.consultation_date|date:"D, j M Y" }}
+                            &nbsp;&middot;&nbsp; {{ selected_booking.slot.start_time|time:"h:i" }}&ndash;{{ selected_booking.slot.end_time|time:"h:i A" }}
+                            &nbsp;&middot;&nbsp; {{ selected_booking.consultation_type }}
                         </p>
 
                         <form method="POST"
-                              action="{% url 'update_consultation_details' booking.id %}">
+                              action="{% url 'update_consultation_details' selected_booking.id %}">
                             {% csrf_token %}
 
                             <div class="consultation-details-fields">
                                 <div class="consultation-field">
-                                    <label for="meeting_link_{{ booking.id }}">
+                                    <label for="meeting_link_{{ selected_booking.id }}">
                                         Meeting link
                                     </label>
 
-                                    {% if booking.consultation_type == "Online" %}
+                                    {% if selected_booking.consultation_type == "Online" %}
                                         <input
                                             type="url"
-                                            id="meeting_link_{{ booking.id }}"
+                                            id="meeting_link_{{ selected_booking.id }}"
                                             name="meeting_link"
-                                            value="{{ booking.meeting_link }}"
+                                            value="{{ selected_booking.meeting_link }}"
                                             placeholder="https://meet.google.com/..."
                                             required
                                         >
                                     {% else %}
                                         <input
                                             type="text"
-                                            id="meeting_link_{{ booking.id }}"
+                                            id="meeting_link_{{ selected_booking.id }}"
                                             value="Not applicable"
                                             disabled
                                         >
@@ -154,23 +155,23 @@
                                 </div>
 
                                 <div class="consultation-field">
-                                    <label for="location_{{ booking.id }}">
+                                    <label for="location_{{ selected_booking.id }}">
                                         Location (for face-to-face)
                                     </label>
 
-                                    {% if booking.consultation_type == "Face-to-face" %}
+                                    {% if selected_booking.consultation_type == "Face-to-face" %}
                                         <input
                                             type="text"
-                                            id="location_{{ booking.id }}"
+                                            id="location_{{ selected_booking.id }}"
                                             name="location"
-                                            value="{{ booking.location }}"
+                                            value="{{ selected_booking.location }}"
                                             placeholder="Lecturer office, Block A"
                                             required
                                         >
                                     {% else %}
                                         <input
                                             type="text"
-                                            id="location_{{ booking.id }}"
+                                            id="location_{{ selected_booking.id }}"
                                             value="Not applicable — online session"
                                             disabled
                                         >
@@ -179,16 +180,16 @@
                             </div>
 
                             <div class="consultation-notes">
-                                <label for="notes_{{ booking.id }}">
+                                <label for="notes_{{ selected_booking.id }}">
                                     Consultation notes
                                 </label>
 
                                 <textarea
-                                    id="notes_{{ booking.id }}"
+                                    id="notes_{{ selected_booking.id }}"
                                     name="notes"
                                     rows="3"
                                     maxlength="500"
-                                >{{ booking.notes }}</textarea>
+                                >{{ selected_booking.notes }}</textarea>
                             </div>
 
                             <div class="consultation-details-actions">
@@ -202,14 +203,10 @@
 
                         </form>
 
-                        {% endif %}
-
-                    {% endfor %}
-
-                {% else %}
+                {% elif consultations %}
 
                     <p class="consultation-session-info">
-                        Consultation details will be available after a booking is approved.
+                        Select an approved consultation using its Provide Details action.
                     </p>
 
                     <form>
@@ -264,6 +261,12 @@
                         </div>
 
                     </form>
+
+                {% else %}
+
+                    <p class="consultation-session-info">
+                        Consultation details will be available after a booking is approved.
+                    </p>
 
                 {% endif %}
 

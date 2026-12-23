@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db import IntegrityError, transaction
 from django.db.models import Prefetch
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 
@@ -388,11 +389,30 @@ def lecturer_upcoming_consultations(request):
         "slot__consultation_date",
         "slot__start_time"
     )
+    consultations = list(consultations)
     now = timezone.now()
     for booking in consultations:
         booking.completion_available = (
             now >= booking.slot.end_time + timedelta(hours=24)
         )
+
+    selected_booking = None
+    if "details" in request.GET:
+        selected_id = request.GET.get("details", "")
+        if selected_id.isdecimal():
+            selected_booking = next(
+                (
+                    booking
+                    for booking in consultations
+                    if booking.pk == int(selected_id)
+                ),
+                None,
+            )
+        if selected_booking is None:
+            messages.error(
+                request,
+                "Choose one of your approved consultations to provide details.",
+            )
 
     pending_count = Booking.objects.filter(
         slot__lecturer=lecturer,
@@ -404,6 +424,7 @@ def lecturer_upcoming_consultations(request):
         "lecturer/upcoming_consultations.html",
         {
             "consultations": consultations,
+            "selected_booking": selected_booking,
             "pending_count": pending_count,
         }
     )
@@ -432,7 +453,10 @@ def update_consultation_details(request, booking_id):
             "Please correct the consultation details: "
             + form.errors.as_text().replace("\n", " "),
         )
-        return redirect("lecturer_upcoming_consultations")
+        return redirect(
+            f"{reverse('lecturer_upcoming_consultations')}"
+            f"?details={booking.pk}#consultation-details-form"
+        )
 
     form.save()
 
@@ -441,7 +465,10 @@ def update_consultation_details(request, booking_id):
         "Consultation details updated successfully!"
     )
 
-    return redirect("lecturer_upcoming_consultations")
+    return redirect(
+        f"{reverse('lecturer_upcoming_consultations')}"
+        f"?details={booking.pk}#consultation-details-form"
+    )
 
 @login_required
 def complete_consultation(request, booking_id):
