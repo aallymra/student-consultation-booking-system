@@ -374,7 +374,6 @@ def lecturer_upcoming_consultations(request):
     consultations = Booking.objects.filter(
         slot__lecturer=lecturer,
         status="Approved",
-        slot__consultation_date__gte=timezone.localdate()
     ).select_related(
         "student",
         "student__user",
@@ -389,6 +388,12 @@ def lecturer_upcoming_consultations(request):
         "slot__consultation_date",
         "slot__start_time"
     )
+    now = timezone.now()
+    for booking in consultations:
+        booking.completion_available = (
+            now >= booking.slot.end_time + timedelta(hours=24)
+        )
+
     pending_count = Booking.objects.filter(
         slot__lecturer=lecturer,
         status="Pending"
@@ -453,18 +458,25 @@ def complete_consultation(request, booking_id):
         Booking,
         id=booking_id,
         slot__lecturer=lecturer,
-        status="Approved"
     )
 
-    if timezone.now() < booking.slot.end_time:
+    if booking.status != "Approved":
         messages.error(
             request,
-            "This consultation has not ended yet."
+            "Only approved consultations can be marked as completed."
+        )
+        return redirect("lecturer_upcoming_consultations")
+
+    completion_available_at = booking.slot.end_time + timedelta(hours=24)
+    if timezone.now() < completion_available_at:
+        messages.error(
+            request,
+            "This consultation can be marked as completed after 24 hours have passed from its end time."
         )
         return redirect("lecturer_upcoming_consultations")
 
     booking.status = "Completed"
-    booking.save()
+    booking.save(update_fields=["status"])
     RescheduleRequest.objects.filter(
         booking=booking,
         status="Pending"

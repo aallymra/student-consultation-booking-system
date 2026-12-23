@@ -323,6 +323,126 @@ class ConsultationDetailsTests(TestCase):
         self.assertEqual(other_booking.notes, "")
 
 
+class CompleteConsultationTests(TestCase):
+    def setUp(self):
+        suffix = uuid4().hex[:8]
+        self.student_user = User.objects.create_user(
+            username=f"complete-student-{suffix}",
+        )
+        self.student = Student.objects.create(
+            user=self.student_user,
+            student_id=f"CS-{suffix}",
+        )
+        self.lecturer_user = User.objects.create_user(
+            username=f"complete-lecturer-{suffix}",
+        )
+        self.lecturer = Lecturer.objects.create(
+            user=self.lecturer_user,
+            lecturer_id=f"CL-{suffix}",
+        )
+        self.other_lecturer_user = User.objects.create_user(
+            username=f"other-complete-lecturer-{suffix}",
+        )
+        self.other_lecturer = Lecturer.objects.create(
+            user=self.other_lecturer_user,
+            lecturer_id=f"OCL-{suffix}",
+        )
+        self.client.force_login(self.lecturer_user)
+
+    def create_booking(self, status="Approved", lecturer=None):
+        now = timezone.now()
+        start_time = now - timedelta(hours=26)
+        slot = ConsultationSlot.objects.create(
+            lecturer=lecturer or self.lecturer,
+            consultation_date=start_time.date(),
+            start_time=start_time,
+            end_time=start_time + timedelta(hours=1),
+        )
+        return Booking.objects.create(
+            student=self.student,
+            slot=slot,
+            purpose="Project discussion",
+            status=status,
+        )
+
+    def post_completion(self, booking, at):
+        with patch(
+            "consultations.views_lecturer.timezone.now",
+            return_value=at,
+        ):
+            return self.client.post(
+                reverse("complete_consultation", args=[booking.id]),
+                follow=True,
+            )
+
+    def test_completion_is_rejected_before_24_hours_and_button_is_disabled(self):
+        booking = self.create_booking()
+        completion_available_at = booking.slot.end_time + timedelta(hours=24)
+
+        response = self.post_completion(
+            booking,
+            completion_available_at - timedelta(microseconds=1),
+        )
+
+        self.assertContains(response, "after 24 hours have passed")
+        self.assertContains(response, "Available after 24 hours")
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, "Approved")
+
+    def test_completion_is_allowed_exactly_24_hours_after_end(self):
+        booking = self.create_booking()
+        completion_available_at = booking.slot.end_time + timedelta(hours=24)
+
+        response = self.post_completion(booking, completion_available_at)
+
+        self.assertContains(response, "marked as completed successfully")
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, "Completed")
+
+    def test_completion_is_allowed_more_than_24_hours_after_end(self):
+        booking = self.create_booking()
+        completion_available_at = booking.slot.end_time + timedelta(hours=24)
+
+        response = self.post_completion(
+            booking,
+            completion_available_at + timedelta(seconds=1),
+        )
+
+        self.assertContains(response, "marked as completed successfully")
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, "Completed")
+
+    def test_other_lecturer_cannot_complete_booking(self):
+        booking = self.create_booking(lecturer=self.other_lecturer)
+        completion_available_at = booking.slot.end_time + timedelta(hours=24)
+
+        response = self.post_completion(booking, completion_available_at)
+
+        self.assertEqual(response.status_code, 404)
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, "Approved")
+
+    def test_non_approved_bookings_cannot_be_completed(self):
+        for status in ("Pending", "Rejected", "Cancelled", "Completed"):
+            with self.subTest(status=status):
+                booking = self.create_booking(status=status)
+                completion_available_at = (
+                    booking.slot.end_time + timedelta(hours=24)
+                )
+
+                response = self.post_completion(
+                    booking,
+                    completion_available_at,
+                )
+
+                self.assertContains(
+                    response,
+                    "Only approved consultations can be marked as completed.",
+                )
+                booking.refresh_from_db()
+                self.assertEqual(booking.status, status)
+
+
 class RescheduleWorkflowTests(TestCase):
     def setUp(self):
         suffix = uuid4().hex[:8]

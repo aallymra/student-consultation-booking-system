@@ -67,11 +67,18 @@
                         <form method="POST"
                               action="{% url 'complete_consultation' booking.id %}">
                             {% csrf_token %}
-                            <button type="submit"
-                                    class="complete-btn"
-                                    onclick="return confirm('Mark this consultation as completed?');">
-                                Mark as Completed
-                            </button>
+                            {% if booking.completion_available %}
+                                <button type="submit"
+                                        class="complete-btn"
+                                        onclick="return confirm('Mark this consultation as completed?');">
+                                    Mark as Completed
+                                </button>
+                            {% else %}
+                                <button type="button" class="complete-btn" disabled>
+                                    Mark as Completed
+                                </button>
+                                <small>Available after 24 hours</small>
+                            {% endif %}
                         </form>
                         {% with reschedule_request=booking.pending_reschedule_requests|first %}
                             {% if reschedule_request %}
