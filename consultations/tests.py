@@ -1,5 +1,5 @@
 import re
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -1139,17 +1139,28 @@ class RescheduleWorkflowTests(TestCase):
         self.assertContains(response, reverse("lecturer_availability"))
 
     def test_availability_actions_follow_slot_booking_status(self):
-        approved = self.create_approved_booking(
-            self.now + timedelta(days=2)
+        test_start = self.now.replace(
+            hour=10,
+            minute=0,
+            second=0,
+            microsecond=0,
         )
-        pending_slot = self.create_slot(self.now + timedelta(days=3))
+        days_until_sunday = (6 - test_start.weekday()) % 7 or 7
+        approved = self.create_approved_booking(
+            test_start + timedelta(days=days_until_sunday)
+        )
+        pending_slot = self.create_slot(
+            test_start + timedelta(days=days_until_sunday + 1)
+        )
         Booking.objects.create(
             student=self.student,
             slot=pending_slot,
             purpose="Pending consultation",
             status="Pending",
         )
-        open_slot = self.create_slot(self.now + timedelta(days=4))
+        open_slot = self.create_slot(
+            test_start + timedelta(days=days_until_sunday + 2)
+        )
 
         approved_response = self.lecturer_client.get(
             reverse("lecturer_availability"),
@@ -1182,3 +1193,81 @@ class RescheduleWorkflowTests(TestCase):
             open_response,
             f'action="{reverse("delete_availability", args=[open_slot.id])}"',
         )
+
+    def test_availability_week_shows_sunday_through_thursday_across_year(self):
+        thursday = date(2026, 1, 1)
+        friday = date(2026, 1, 2)
+        thursday_start = timezone.make_aware(datetime(2026, 1, 1, 10))
+        thursday_slot = ConsultationSlot.objects.create(
+            lecturer=self.lecturer,
+            consultation_date=thursday,
+            start_time=thursday_start,
+            end_time=thursday_start + timedelta(hours=1),
+        )
+        friday_start = timezone.make_aware(datetime(2026, 1, 2, 10))
+        friday_slot = ConsultationSlot.objects.create(
+            lecturer=self.lecturer,
+            consultation_date=friday,
+            start_time=friday_start,
+            end_time=friday_start + timedelta(hours=1),
+        )
+
+        response = self.lecturer_client.get(
+            reverse("lecturer_availability"),
+            {"week": thursday.isoformat()},
+        )
+
+        self.assertEqual(len(response.context["weekdays"]), 5)
+        self.assertContains(response, '<a class="availability-day', count=5)
+        self.assertEqual(
+            [day["date"] for day in response.context["weekdays"]],
+            [
+                date(2025, 12, 28),
+                date(2025, 12, 29),
+                date(2025, 12, 30),
+                date(2025, 12, 31),
+                thursday,
+            ],
+        )
+        self.assertEqual(response.context["week_start"], date(2025, 12, 28))
+        self.assertEqual(response.context["week_end"], thursday)
+        self.assertEqual(
+            response.context["week_label"],
+            "28 December 2025–1 January 2026",
+        )
+        self.assertEqual(
+            response.context["weekdays"][-1]["slots"],
+            [thursday_slot],
+        )
+        self.assertContains(response, "Sun 28 Dec")
+        self.assertContains(response, "Thu 1 Jan")
+        self.assertNotContains(response, "Fri 2 Jan")
+        self.assertNotContains(response, "Sat 3 Jan")
+
+        friday_slot.refresh_from_db()
+        self.assertEqual(friday_slot.consultation_date, friday)
+
+        next_response = self.lecturer_client.get(
+            reverse("lecturer_availability"),
+            {
+                "week": response.context["next_week"].isoformat(),
+                "date": response.context["next_selected_date"].isoformat(),
+            },
+        )
+        self.assertEqual(next_response.context["week_start"], date(2026, 1, 4))
+        self.assertEqual(next_response.context["week_end"], date(2026, 1, 8))
+        self.assertContains(next_response, '<a class="availability-day', count=5)
+        self.assertEqual(
+            [day["date"] for day in next_response.context["weekdays"]][0],
+            date(2026, 1, 4),
+        )
+
+        previous_response = self.lecturer_client.get(
+            reverse("lecturer_availability"),
+            {
+                "week": next_response.context["previous_week"].isoformat(),
+                "date": next_response.context["previous_selected_date"].isoformat(),
+            },
+        )
+        self.assertEqual(previous_response.context["week_start"], date(2025, 12, 28))
+        self.assertContains(previous_response, '<a class="availability-day', count=5)

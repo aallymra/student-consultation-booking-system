@@ -97,21 +97,25 @@ def lecturer_availability(request):
     requested_week = parse_date(request.GET.get("week", ""))
 
     if requested_week:
-        week_start = requested_week - timedelta(days=requested_week.weekday())
+        week_start = requested_week - timedelta(
+            days=(requested_week.weekday() + 1) % 7
+        )
         selected_date = requested_date
         if (
             selected_date is None
             or selected_date < week_start
-            or selected_date > week_start + timedelta(days=6)
+            or selected_date > week_start + timedelta(days=4)
         ):
             selected_date = week_start
     else:
         selected_date = requested_date or today
-        if requested_date is None and selected_date.weekday() >= 5:
-            selected_date += timedelta(days=7 - selected_date.weekday())
-        week_start = selected_date - timedelta(days=selected_date.weekday())
+        if selected_date.weekday() in (4, 5):
+            selected_date += timedelta(days=6 - selected_date.weekday())
+        week_start = selected_date - timedelta(
+            days=(selected_date.weekday() + 1) % 7
+        )
 
-    week_end = week_start + timedelta(days=6)
+    week_end = week_start + timedelta(days=4)
     active_bookings = Booking.objects.filter(
         status__in=["Pending", "Approved"]
     ).order_by("booking_date")
@@ -135,7 +139,7 @@ def lecturer_availability(request):
     ))
 
     weekdays = []
-    for day_offset in range(7):
+    for day_offset in range(5):
         day = week_start + timedelta(days=day_offset)
         day_slots = [
             slot for slot in weekly_slots
@@ -145,17 +149,9 @@ def lecturer_availability(request):
             "date": day,
             "slots": day_slots,
             "selected": day == selected_date,
-            "visible": day_offset < 5 or bool(day_slots) or day == selected_date,
         })
 
-    has_weekend_slots = any(
-        slot.consultation_date.weekday() >= 5 for slot in weekly_slots
-    )
-    label_end = (
-        week_end
-        if has_weekend_slots or selected_date.weekday() >= 5
-        else week_start + timedelta(days=4)
-    )
+    label_end = week_end
     if week_start.month == label_end.month and week_start.year == label_end.year:
         week_label = (
             f"{week_start.day}–{label_end.day} "

@@ -28,23 +28,21 @@
 
     <nav class="availability-days" aria-label="Select a day">
         {% for day in weekdays %}
-            {% if day.visible %}
-                {% with first_slot=day.slots|first %}
-                    <a class="availability-day{% if day.selected %} is-selected{% endif %}"
-                       href="?week={{ week_start|date:'Y-m-d' }}&amp;date={{ day.date|date:'Y-m-d' }}"
-                       {% if day.selected %}aria-current="date"{% endif %}>
-                        <strong>{{ day.date|date:"D j M" }}</strong>
-                        {% if first_slot %}
-                            <span>
-                                {{ first_slot.start_time|date:"g:i A" }}–{{ first_slot.end_time|date:"g:i A" }}
-                                {% if day.slots|length > 1 %}· {{ day.slots|length }} slots{% endif %}
-                            </span>
-                        {% else %}
-                            <span>No slots yet</span>
-                        {% endif %}
-                    </a>
-                {% endwith %}
-            {% endif %}
+            {% with first_slot=day.slots|first %}
+                <a class="availability-day{% if day.selected %} is-selected{% endif %}"
+                   href="?week={{ week_start|date:'Y-m-d' }}&amp;date={{ day.date|date:'Y-m-d' }}"
+                   {% if day.selected %}aria-current="date"{% endif %}>
+                    <strong>{{ day.date|date:"D j M" }}</strong>
+                    {% if first_slot %}
+                        <span>
+                            {{ first_slot.start_time|date:"g:i A" }}–{{ first_slot.end_time|date:"g:i A" }}
+                            {% if day.slots|length > 1 %}· {{ day.slots|length }} slots{% endif %}
+                        </span>
+                    {% else %}
+                        <span>No slots yet</span>
+                    {% endif %}
+                </a>
+            {% endwith %}
         {% endfor %}
     </nav>
 
