@@ -8,6 +8,7 @@ from django.db.models import Prefetch
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 
+from .forms import ConsultationDetailsForm
 from .models import ConsultationSlot, Booking, RescheduleRequest
 from .rescheduling import lock_lecturer_schedule
 
@@ -419,28 +420,16 @@ def update_consultation_details(request, booking_id):
         status="Approved"
     )
 
-    meeting_link = request.POST.get("meeting_link", "").strip()
-    location = request.POST.get("location", "").strip()
+    form = ConsultationDetailsForm(request.POST, instance=booking)
+    if not form.is_valid():
+        messages.error(
+            request,
+            "Please correct the consultation details: "
+            + form.errors.as_text().replace("\n", " "),
+        )
+        return redirect("lecturer_upcoming_consultations")
 
-    if booking.consultation_type == "Online":
-
-        if not meeting_link:
-            messages.error(request, "Please enter the meeting link.")
-            return redirect("lecturer_upcoming_consultations")
-
-        booking.meeting_link = meeting_link
-        booking.location = ""
-
-    elif booking.consultation_type == "Face-to-face":
-
-        if not location:
-            messages.error(request, "Please enter the consultation location.")
-            return redirect("lecturer_upcoming_consultations")
-
-        booking.location = location
-        booking.meeting_link = ""
-
-    booking.save()
+    form.save()
 
     messages.success(
         request,

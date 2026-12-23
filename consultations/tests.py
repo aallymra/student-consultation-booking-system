@@ -168,6 +168,161 @@ class StudentDashboardProfileImageTests(TestCase):
         )
 
 
+class ConsultationDetailsTests(TestCase):
+    def setUp(self):
+        suffix = uuid4().hex[:8]
+        self.student_user = User.objects.create_user(
+            username=f"details-student-{suffix}",
+        )
+        self.student = Student.objects.create(
+            user=self.student_user,
+            student_id=f"CDS-{suffix}",
+        )
+        self.lecturer_user = User.objects.create_user(
+            username=f"details-lecturer-{suffix}",
+        )
+        self.lecturer = Lecturer.objects.create(
+            user=self.lecturer_user,
+            lecturer_id=f"CDL-{suffix}",
+        )
+        self.other_lecturer_user = User.objects.create_user(
+            username=f"other-lecturer-{suffix}",
+        )
+        self.other_lecturer = Lecturer.objects.create(
+            user=self.other_lecturer_user,
+            lecturer_id=f"ODL-{suffix}",
+        )
+        start_time = timezone.now() + timedelta(days=1)
+        slot = ConsultationSlot.objects.create(
+            lecturer=self.lecturer,
+            consultation_date=start_time.date(),
+            start_time=start_time,
+            end_time=start_time + timedelta(hours=1),
+        )
+        self.booking = Booking.objects.create(
+            student=self.student,
+            slot=slot,
+            purpose="Project discussion",
+            consultation_type="Online",
+            status="Approved",
+        )
+        self.client.force_login(self.lecturer_user)
+
+    def details_url(self):
+        return reverse(
+            "update_consultation_details",
+            args=[self.booking.id],
+        )
+
+    def test_details_can_be_saved_updated_and_retrieved(self):
+        response = self.client.post(
+            self.details_url(),
+            {
+                "meeting_link": "https://meet.example.com/first",
+                "location": "",
+                "notes": "Bring a first draft.",
+            },
+            follow=True,
+        )
+        self.assertContains(response, "Consultation details updated successfully!")
+        self.booking.refresh_from_db()
+        self.assertEqual(
+            self.booking.meeting_link,
+            "https://meet.example.com/first",
+        )
+        self.assertEqual(self.booking.location, "")
+        self.assertEqual(self.booking.notes, "Bring a first draft.")
+
+        response = self.client.post(
+            self.details_url(),
+            {
+                "meeting_link": "https://meet.example.com/updated",
+                "location": "",
+                "notes": "Bring the final draft.",
+            },
+            follow=True,
+        )
+        self.assertContains(response, "Consultation details updated successfully!")
+        self.booking.refresh_from_db()
+        self.assertEqual(
+            self.booking.meeting_link,
+            "https://meet.example.com/updated",
+        )
+        self.assertEqual(self.booking.notes, "Bring the final draft.")
+
+        response = self.client.get(reverse("lecturer_upcoming_consultations"))
+        self.assertContains(response, "https://meet.example.com/updated")
+        self.assertContains(response, "Bring the final draft.")
+
+        self.booking.consultation_type = "Face-to-face"
+        self.booking.save(update_fields=["consultation_type"])
+        response = self.client.post(
+            self.details_url(),
+            {
+                "meeting_link": "",
+                "location": "Room 12, Block A",
+                "notes": "Bring the final draft to the office.",
+            },
+            follow=True,
+        )
+        self.assertContains(response, "Consultation details updated successfully!")
+        self.booking.refresh_from_db()
+        self.assertEqual(self.booking.meeting_link, "")
+        self.assertEqual(self.booking.location, "Room 12, Block A")
+        self.assertEqual(
+            self.booking.notes,
+            "Bring the final draft to the office.",
+        )
+
+        response = self.client.get(reverse("lecturer_upcoming_consultations"))
+        self.assertContains(response, "Room 12, Block A")
+        self.assertContains(response, "Bring the final draft to the office.")
+
+    def test_invalid_details_show_errors_without_changing_saved_data(self):
+        response = self.client.post(
+            self.details_url(),
+            {
+                "meeting_link": "not-a-url",
+                "location": "",
+                "notes": "Updated notes",
+            },
+            follow=True,
+        )
+
+        self.assertContains(response, "Please correct the consultation details")
+        self.booking.refresh_from_db()
+        self.assertEqual(self.booking.meeting_link, "")
+        self.assertEqual(self.booking.notes, "")
+
+    def test_lecturer_cannot_update_another_lecturers_booking(self):
+        slot = ConsultationSlot.objects.create(
+            lecturer=self.other_lecturer,
+            consultation_date=self.booking.slot.consultation_date,
+            start_time=self.booking.slot.start_time + timedelta(hours=2),
+            end_time=self.booking.slot.end_time + timedelta(hours=2),
+        )
+        other_booking = Booking.objects.create(
+            student=self.student,
+            slot=slot,
+            purpose="Other lecturer's discussion",
+            status="Approved",
+        )
+
+        self.assertEqual(
+            self.client.post(
+                reverse("update_consultation_details", args=[other_booking.id]),
+                {
+                    "meeting_link": "https://meet.example.com/unauthorized",
+                    "notes": "Should not be saved.",
+                },
+            ).status_code,
+            404,
+        )
+        other_booking.refresh_from_db()
+        self.assertEqual(other_booking.meeting_link, "")
+        self.assertEqual(other_booking.notes, "")
+
+
 class RescheduleWorkflowTests(TestCase):
     def setUp(self):
         suffix = uuid4().hex[:8]

@@ -178,9 +178,10 @@
 
                                 <textarea
                                     id="notes_{{ booking.id }}"
+                                    name="notes"
                                     rows="3"
-                                    readonly
-                                >{{ booking.notes|default:"Bring your latest proposal and questions." }}</textarea>
+                                    maxlength="500"
+                                >{{ booking.notes }}</textarea>
                             </div>
 
                             <div class="consultation-details-actions">
