@@ -118,6 +118,56 @@ class LoginCsrfTests(TestCase):
         self.assertEqual(response.status_code, 403)
 
 
+class StudentDashboardProfileImageTests(TestCase):
+    def test_lecturer_profiles_use_their_separate_images(self):
+        suffix = uuid4().hex[:8]
+        student_user = User.objects.create_user(
+            username=f"dashboard-student-{suffix}",
+            password="test-password",
+        )
+        Student.objects.create(
+            user=student_user,
+            student_id=f"DS-{suffix}",
+        )
+
+        lecturers = (
+            ("Jay", "Jereen Johann"),
+            ("Dr. Shafika", "Izzati"),
+        )
+        for index, (first_name, last_name) in enumerate(lecturers):
+            user = User.objects.create_user(
+                username=f"dashboard-lecturer-{index}-{suffix}",
+                first_name=first_name,
+                last_name=last_name,
+            )
+            lecturer = Lecturer.objects.create(
+                user=user,
+                lecturer_id=f"DL-{index}-{suffix}",
+            )
+            start_time = timezone.now() + timedelta(days=1, hours=index)
+            ConsultationSlot.objects.create(
+                lecturer=lecturer,
+                consultation_date=start_time.date(),
+                start_time=start_time,
+                end_time=start_time + timedelta(hours=1),
+            )
+
+        self.client.force_login(student_user)
+        response = self.client.get(reverse("student_dashboard"))
+
+        profile_images = {
+            profile["display_name"]: profile["image"]
+            for profile in response.context["lecturer_profiles"]
+        }
+        self.assertEqual(
+            profile_images,
+            {
+                "Jay Jereen Johann": "images/jay.png",
+                "Dr. Shafika Izzati": "images/shafikaizzati.png",
+            },
+        )
+
+
 class RescheduleWorkflowTests(TestCase):
     def setUp(self):
         suffix = uuid4().hex[:8]

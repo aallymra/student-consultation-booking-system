@@ -78,12 +78,14 @@ def student_dashboard(request):
     lecturer_profiles = []
 
     for lecturer in lecturers:
+        username = lecturer.user.username
+        display_name = lecturer.user.get_full_name() or username
 
-        if lecturer.user.username == "JareenJohan":
+        if username == "JareenJohan" or display_name == "Jay Jereen Johann":
             image = "images/jay.png"
             expertise = ("Data Science", "Machine Learning")
 
-        elif lecturer.user.username == "shafika_izzati":
+        elif username == "shafika_izzati" or display_name == "Dr. Shafika Izzati":
             image = "images/shafikaizzati.png"
             expertise = ("Software Engineering", "Web Development")
 
@@ -93,7 +95,7 @@ def student_dashboard(request):
 
         lecturer_profiles.append({
             "lecturer": lecturer,
-            "display_name": lecturer.user.get_full_name() or lecturer.user.username,
+            "display_name": display_name,
             "expertise": expertise,
             "image": image,
         })
