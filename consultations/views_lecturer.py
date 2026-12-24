@@ -11,7 +11,12 @@ from django.utils.dateparse import parse_date
 
 from .forms import ConsultationDetailsForm
 from .models import ConsultationSlot, Booking, RescheduleRequest
-from .rescheduling import lock_lecturer_schedule
+from .rescheduling import (
+    STUDENT_SCHEDULE_CONFLICT_MESSAGE,
+    has_student_schedule_conflict,
+    lock_lecturer_schedule,
+    lock_student_schedule,
+)
 
 
 @login_required
@@ -312,6 +317,8 @@ def update_booking_status(request, booking_id):
     if new_status == "Approved":
         try:
             with transaction.atomic():
+                lock_lecturer_schedule(lecturer.pk)
+                lock_student_schedule(booking.student_id)
                 ConsultationSlot.objects.select_for_update().get(
                     pk=booking.slot_id
                 )
@@ -323,6 +330,17 @@ def update_booking_status(request, booking_id):
                     messages.error(
                         request,
                         "This request has already been processed.",
+                    )
+                    return redirect("lecturer_booking_requests")
+
+                if has_student_schedule_conflict(
+                    booking.student_id,
+                    booking.slot,
+                    exclude_booking=booking,
+                ):
+                    messages.error(
+                        request,
+                        STUDENT_SCHEDULE_CONFLICT_MESSAGE,
                     )
                     return redirect("lecturer_booking_requests")
 

@@ -584,6 +584,28 @@ class RescheduleWorkflowTests(TestCase):
             end_time=end_time,
         )
 
+    def create_slot_interval(self, start_time, end_time, lecturer):
+        return ConsultationSlot.objects.create(
+            lecturer=lecturer,
+            consultation_date=start_time.date(),
+            start_time=start_time,
+            end_time=end_time,
+        )
+
+    def create_other_lecturer(self):
+        suffix = uuid4().hex[:8]
+        user = User.objects.create_user(
+            username=f"other-lecturer-{suffix}",
+            password="test-password",
+        )
+        lecturer = Lecturer.objects.create(
+            user=user,
+            lecturer_id=f"L-{suffix}",
+        )
+        client = self.client_class()
+        client.force_login(user)
+        return lecturer, client
+
     def create_approved_booking(self, start_time):
         slot = self.create_slot(start_time)
         return Booking.objects.create(
@@ -612,6 +634,16 @@ class RescheduleWorkflowTests(TestCase):
                 {"slot_id": proposed_slot.id, "reason": reason},
                 follow=follow,
             )
+
+    def post_booking_request(self, client, slot, follow=True):
+        return client.post(
+            reverse("request_consultation", args=[slot.id]),
+            {
+                "purpose": "Project discussion",
+                "consultation_type": "Online",
+            },
+            follow=follow,
+        )
 
     def test_student_request_does_not_change_booking_until_lecturer_approves(self):
         booking = self.create_approved_booking(
@@ -819,6 +851,298 @@ class RescheduleWorkflowTests(TestCase):
 
         self.assertContains(response, "This slot is no longer available.")
         self.assertFalse(Booking.objects.filter(slot=overlapping_slot).exists())
+
+    def test_student_cannot_book_overlapping_slot_with_different_lecturer(self):
+        other_lecturer, _ = self.create_other_lecturer()
+        start_time = self.now + timedelta(days=2)
+        existing_slot = self.create_slot_interval(
+            start_time,
+            start_time + timedelta(hours=1),
+            self.lecturer,
+        )
+        Booking.objects.create(
+            student=self.student,
+            slot=existing_slot,
+            purpose="Existing consultation",
+            status="Approved",
+        )
+        proposed_slot = self.create_slot_interval(
+            start_time + timedelta(minutes=30),
+            start_time + timedelta(hours=2),
+            other_lecturer,
+        )
+
+        response = self.post_booking_request(self.student_client, proposed_slot)
+
+        self.assertContains(
+            response,
+            "You already have another consultation during this time.",
+        )
+        self.assertFalse(Booking.objects.filter(slot=proposed_slot).exists())
+
+    def test_student_can_book_non_overlapping_slot_with_different_lecturer(self):
+        other_lecturer, _ = self.create_other_lecturer()
+        start_time = self.now + timedelta(days=2)
+        existing_slot = self.create_slot(start_time)
+        Booking.objects.create(
+            student=self.student,
+            slot=existing_slot,
+            purpose="Existing consultation",
+            status="Approved",
+        )
+        proposed_slot = self.create_slot(
+            start_time + timedelta(hours=1),
+            lecturer=other_lecturer,
+        )
+
+        response = self.post_booking_request(self.student_client, proposed_slot)
+
+        self.assertNotContains(
+            response,
+            "You already have another consultation during this time.",
+        )
+        self.assertTrue(Booking.objects.filter(slot=proposed_slot).exists())
+
+    def test_pending_and_approved_bookings_block_but_inactive_statuses_do_not(self):
+        other_lecturer, _ = self.create_other_lecturer()
+        base_time = self.now + timedelta(days=2)
+
+        for index, status in enumerate(
+            ("Pending", "Approved", "Cancelled", "Rejected", "Completed")
+        ):
+            with self.subTest(status=status):
+                start_time = base_time + timedelta(days=index)
+                existing_slot = self.create_slot(start_time)
+                Booking.objects.create(
+                    student=self.student,
+                    slot=existing_slot,
+                    purpose="Existing consultation",
+                    status=status,
+                )
+                proposed_slot = self.create_slot(
+                    start_time,
+                    lecturer=other_lecturer,
+                )
+
+                response = self.post_booking_request(
+                    self.student_client,
+                    proposed_slot,
+                )
+
+                if status in ("Pending", "Approved"):
+                    self.assertContains(
+                        response,
+                        "You already have another consultation during this time.",
+                    )
+                    self.assertFalse(
+                        Booking.objects.filter(slot=proposed_slot).exists()
+                    )
+                else:
+                    self.assertNotContains(
+                        response,
+                        "You already have another consultation during this time.",
+                    )
+                    self.assertTrue(
+                        Booking.objects.filter(slot=proposed_slot).exists()
+                    )
+
+    def test_student_overlap_check_handles_contained_intervals(self):
+        other_lecturer, _ = self.create_other_lecturer()
+        base_time = self.now + timedelta(days=2)
+        intervals = (
+            (
+                base_time,
+                base_time + timedelta(hours=1),
+                base_time + timedelta(minutes=15),
+                base_time + timedelta(minutes=45),
+            ),
+            (
+                base_time + timedelta(days=1, minutes=15),
+                base_time + timedelta(days=1, minutes=45),
+                base_time + timedelta(days=1),
+                base_time + timedelta(days=1, hours=1),
+            ),
+        )
+
+        for existing_start, existing_end, proposed_start, proposed_end in intervals:
+            with self.subTest(
+                existing_start=existing_start,
+                proposed_start=proposed_start,
+            ):
+                existing_slot = self.create_slot_interval(
+                    existing_start,
+                    existing_end,
+                    self.lecturer,
+                )
+                Booking.objects.create(
+                    student=self.student,
+                    slot=existing_slot,
+                    purpose="Existing consultation",
+                    status="Pending",
+                )
+                proposed_slot = self.create_slot_interval(
+                    proposed_start,
+                    proposed_end,
+                    other_lecturer,
+                )
+
+                response = self.post_booking_request(
+                    self.student_client,
+                    proposed_slot,
+                )
+
+                self.assertContains(
+                    response,
+                    "You already have another consultation during this time.",
+                )
+                self.assertFalse(
+                    Booking.objects.filter(slot=proposed_slot).exists()
+                )
+
+    def test_lecturer_cannot_approve_booking_conflicting_with_student_schedule(self):
+        other_lecturer, other_lecturer_client = self.create_other_lecturer()
+        start_time = self.now + timedelta(days=2)
+        existing_slot = self.create_slot(start_time)
+        Booking.objects.create(
+            student=self.student,
+            slot=existing_slot,
+            purpose="Existing consultation",
+            status="Approved",
+        )
+        proposed_slot = self.create_slot(start_time, lecturer=other_lecturer)
+        pending_booking = Booking.objects.create(
+            student=self.student,
+            slot=proposed_slot,
+            purpose="Pending consultation",
+            status="Pending",
+        )
+
+        response = other_lecturer_client.post(
+            reverse("update_booking_status", args=[pending_booking.id]),
+            {"status": "Approved"},
+            follow=True,
+        )
+
+        self.assertContains(
+            response,
+            "You already have another consultation during this time.",
+        )
+        pending_booking.refresh_from_db()
+        self.assertEqual(pending_booking.status, "Pending")
+
+    def test_student_reschedule_request_rejects_overlapping_student_schedule(self):
+        other_lecturer, _ = self.create_other_lecturer()
+        booking = self.create_approved_booking(
+            self.now + timedelta(hours=5)
+        )
+        proposed_start = self.now + timedelta(days=2)
+        proposed_slot = self.create_slot(proposed_start)
+        conflicting_slot = self.create_slot(
+            proposed_start,
+            lecturer=other_lecturer,
+        )
+        Booking.objects.create(
+            student=self.student,
+            slot=conflicting_slot,
+            purpose="Conflicting consultation",
+            status="Approved",
+        )
+        original_slot_id = booking.slot_id
+
+        response = self.post_request(
+            self.student_client,
+            booking,
+            proposed_slot,
+            follow=True,
+        )
+
+        self.assertContains(
+            response,
+            "You already have another consultation during this time.",
+        )
+        booking.refresh_from_db()
+        self.assertEqual(booking.slot_id, original_slot_id)
+        self.assertFalse(
+            RescheduleRequest.objects.filter(booking=booking).exists()
+        )
+
+    def test_lecturer_reschedule_rejects_overlapping_student_schedule(self):
+        other_lecturer, _ = self.create_other_lecturer()
+        booking = self.create_approved_booking(
+            self.now + timedelta(hours=5)
+        )
+        proposed_start = self.now + timedelta(days=2)
+        proposed_slot = self.create_slot(proposed_start)
+        conflicting_slot = self.create_slot(
+            proposed_start,
+            lecturer=other_lecturer,
+        )
+        Booking.objects.create(
+            student=self.student,
+            slot=conflicting_slot,
+            purpose="Conflicting consultation",
+            status="Approved",
+        )
+        original_slot_id = booking.slot_id
+
+        response = self.post_request(
+            self.lecturer_client,
+            booking,
+            proposed_slot,
+            follow=True,
+        )
+
+        self.assertContains(
+            response,
+            "You already have another consultation during this time.",
+        )
+        booking.refresh_from_db()
+        self.assertEqual(booking.slot_id, original_slot_id)
+        self.assertFalse(
+            RescheduleRequest.objects.filter(booking=booking).exists()
+        )
+
+    def test_student_cannot_accept_lecturer_reschedule_with_overlap(self):
+        other_lecturer, _ = self.create_other_lecturer()
+        booking = self.create_approved_booking(
+            self.now + timedelta(hours=5)
+        )
+        proposed_start = self.now + timedelta(days=2)
+        proposed_slot = self.create_slot(proposed_start)
+        reschedule_request = RescheduleRequest.objects.create(
+            booking=booking,
+            proposed_slot=proposed_slot,
+            requester_role="Lecturer",
+        )
+        conflicting_slot = self.create_slot(
+            proposed_start,
+            lecturer=other_lecturer,
+        )
+        Booking.objects.create(
+            student=self.student,
+            slot=conflicting_slot,
+            purpose="Conflicting consultation",
+            status="Approved",
+        )
+        original_slot_id = booking.slot_id
+
+        response = self.student_client.post(
+            reverse(
+                "review_reschedule_request",
+                args=[reschedule_request.id],
+            ),
+            {"decision": "Approve"},
+            follow=True,
+        )
+
+        self.assertContains(
+            response,
+            "You already have another consultation during this time.",
+        )
+        booking.refresh_from_db()
+        reschedule_request.refresh_from_db()
+        self.assertEqual(booking.slot_id, original_slot_id)
+        self.assertEqual(reschedule_request.status, "Rejected")
 
     def test_past_time_today_cannot_be_booked(self):
         past_slot = self.create_slot(

@@ -8,9 +8,12 @@ from django.utils import timezone
 from .models import Booking, ConsultationSlot, RescheduleRequest
 from .rescheduling import (
     RESCHEDULE_TIME_LIMIT_MESSAGE,
+    STUDENT_SCHEDULE_CONFLICT_MESSAGE,
+    has_student_schedule_conflict,
     is_reschedule_slot_available,
     is_rescheduling_allowed,
     lock_lecturer_schedule,
+    lock_student_schedule,
 )
 
 
@@ -114,6 +117,7 @@ def reschedule_booking(request, booking_id):
         try:
             with transaction.atomic():
                 lock_lecturer_schedule(booking.slot.lecturer_id)
+                lock_student_schedule(booking.student_id)
                 booking = _booking_for_requester(
                     booking_id,
                     request,
@@ -138,6 +142,20 @@ def reschedule_booking(request, booking_id):
                     pk=slot_id,
                     lecturer=booking.slot.lecturer,
                 ).first()
+                if (
+                    proposed_slot is not None
+                    and has_student_schedule_conflict(
+                        booking.student_id,
+                        proposed_slot,
+                        exclude_booking=booking,
+                    )
+                ):
+                    messages.error(
+                        request,
+                        STUDENT_SCHEDULE_CONFLICT_MESSAGE,
+                    )
+                    return redirect("reschedule_booking", booking_id=booking.id)
+
                 if (
                     proposed_slot is None
                     or not is_reschedule_slot_available(
@@ -240,6 +258,7 @@ def review_reschedule_request(request, request_id):
 
     with transaction.atomic():
         lock_lecturer_schedule(reschedule_request.booking.slot.lecturer_id)
+        lock_student_schedule(reschedule_request.booking.student_id)
         reschedule_request = get_object_or_404(
             RescheduleRequest.objects.select_for_update().select_related(
                 "booking",
@@ -273,6 +292,19 @@ def review_reschedule_request(request, request_id):
         proposed_slot = ConsultationSlot.objects.select_for_update().get(
             pk=reschedule_request.proposed_slot_id
         )
+        if has_student_schedule_conflict(
+            booking.student_id,
+            proposed_slot,
+            exclude_booking=booking,
+        ):
+            reschedule_request.status = "Rejected"
+            reschedule_request.save(update_fields=["status"])
+            messages.error(
+                request,
+                STUDENT_SCHEDULE_CONFLICT_MESSAGE,
+            )
+            return redirect(return_url)
+
         if not is_reschedule_slot_available(
             booking,
             proposed_slot,

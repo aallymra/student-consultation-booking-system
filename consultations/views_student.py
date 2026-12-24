@@ -6,7 +6,13 @@ from django.db.models import Exists, F, OuterRef, Prefetch
 from django.contrib import messages
 
 from .models import ConsultationSlot, Booking, Lecturer, RescheduleRequest
-from .rescheduling import has_schedule_conflict, lock_lecturer_schedule
+from .rescheduling import (
+    STUDENT_SCHEDULE_CONFLICT_MESSAGE,
+    has_schedule_conflict,
+    has_student_schedule_conflict,
+    lock_lecturer_schedule,
+    lock_student_schedule,
+)
 
 
 @login_required
@@ -124,6 +130,8 @@ def request_consultation(request, slot_id):
             with transaction.atomic():
                 lecturer_id = slot.lecturer_id
                 lock_lecturer_schedule(lecturer_id)
+                student_id = request.user.student.pk
+                lock_student_schedule(student_id)
                 slot = get_object_or_404(
                     ConsultationSlot.objects.select_for_update(),
                     id=slot_id,
@@ -139,12 +147,19 @@ def request_consultation(request, slot_id):
                     )
                     return redirect("available_slots")
 
+                if has_student_schedule_conflict(student_id, slot):
+                    messages.error(
+                        request,
+                        STUDENT_SCHEDULE_CONFLICT_MESSAGE,
+                    )
+                    return redirect("available_slots")
+
                 if has_schedule_conflict(slot):
                     messages.error(request, "This slot is no longer available.")
                     return redirect("available_slots")
 
                 Booking.objects.create(
-                    student=request.user.student,
+                    student_id=student_id,
                     slot=slot,
                     purpose=purpose,
                     notes=notes,
