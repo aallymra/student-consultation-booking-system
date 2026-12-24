@@ -645,6 +645,176 @@ class RescheduleWorkflowTests(TestCase):
             follow=follow,
         )
 
+    def test_lecturer_can_approve_pending_booking(self):
+        slot = self.create_slot(self.now + timedelta(hours=5))
+        booking = Booking.objects.create(
+            student=self.student,
+            slot=slot,
+            purpose="Project discussion",
+            status="Pending",
+        )
+
+        response = self.lecturer_client.post(
+            reverse("update_booking_status", args=[booking.id]),
+            {"status": "Approved"},
+            follow=True,
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("lecturer_booking_requests"),
+        )
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, "Approved")
+
+    def test_lecturer_can_reject_pending_booking(self):
+        slot = self.create_slot(self.now + timedelta(hours=5))
+        booking = Booking.objects.create(
+            student=self.student,
+            slot=slot,
+            purpose="Project discussion",
+            status="Pending",
+        )
+
+        response = self.lecturer_client.post(
+            reverse("update_booking_status", args=[booking.id]),
+            {"status": "Rejected"},
+            follow=True,
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("lecturer_booking_requests"),
+        )
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, "Rejected")
+
+    def test_student_can_cancel_pending_booking(self):
+        slot = self.create_slot(self.now + timedelta(hours=5))
+        booking = Booking.objects.create(
+            student=self.student,
+            slot=slot,
+            purpose="Project discussion",
+            status="Pending",
+        )
+
+        response = self.student_client.post(
+            reverse("cancel_consultation", args=[booking.id]),
+            follow=True,
+        )
+
+        self.assertRedirects(response, reverse("my_bookings"))
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, "Cancelled")
+
+    def test_update_booking_status_rejects_invalid_status_values(self):
+        for new_status in ("Cancelled", "Completed", "Unknown", ""):
+            with self.subTest(status=new_status):
+                slot = self.create_slot(
+                    self.now + timedelta(hours=5, minutes=len(new_status))
+                )
+                booking = Booking.objects.create(
+                    student=self.student,
+                    slot=slot,
+                    purpose="Project discussion",
+                    status="Pending",
+                )
+
+                response = self.lecturer_client.post(
+                    reverse("update_booking_status", args=[booking.id]),
+                    {"status": new_status},
+                    follow=True,
+                )
+
+                self.assertContains(
+                    response,
+                    "Invalid booking status.",
+                )
+                booking.refresh_from_db()
+                self.assertEqual(booking.status, "Pending")
+
+    def test_other_lecturer_cannot_approve_or_reject_booking(self):
+        other_lecturer, other_lecturer_client = self.create_other_lecturer()
+        for new_status in ("Approved", "Rejected"):
+            with self.subTest(status=new_status):
+                slot = self.create_slot(
+                    self.now + timedelta(
+                        hours=5,
+                        minutes=5 if new_status == "Approved" else 10,
+                    ),
+                    lecturer=self.lecturer,
+                )
+                booking = Booking.objects.create(
+                    student=self.student,
+                    slot=slot,
+                    purpose="Project discussion",
+                    status="Pending",
+                )
+
+                response = other_lecturer_client.post(
+                    reverse("update_booking_status", args=[booking.id]),
+                    {"status": new_status},
+                )
+
+                self.assertEqual(response.status_code, 404)
+                booking.refresh_from_db()
+                self.assertEqual(booking.status, "Pending")
+
+    def test_student_cannot_cancel_another_students_booking(self):
+        other_student_user = User.objects.create_user(
+            username=f"other-student-{uuid4().hex[:8]}",
+            password="test-password",
+        )
+        other_student = Student.objects.create(
+            user=other_student_user,
+            student_id=f"S-{uuid4().hex[:8]}",
+        )
+        slot = self.create_slot(self.now + timedelta(hours=5))
+        booking = Booking.objects.create(
+            student=other_student,
+            slot=slot,
+            purpose="Project discussion",
+            status="Approved",
+        )
+
+        response = self.student_client.post(
+            reverse("cancel_consultation", args=[booking.id]),
+        )
+
+        self.assertEqual(response.status_code, 404)
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, "Approved")
+
+    def test_student_cannot_cancel_inactive_booking_statuses(self):
+        for status in ("Rejected", "Cancelled", "Completed"):
+            with self.subTest(status=status):
+                slot = self.create_slot(
+                    self.now + timedelta(
+                        hours=5,
+                        minutes=5 if status == "Rejected"
+                        else 10 if status == "Cancelled"
+                        else 15,
+                    )
+                )
+                booking = Booking.objects.create(
+                    student=self.student,
+                    slot=slot,
+                    purpose="Project discussion",
+                    status=status,
+                )
+
+                response = self.student_client.post(
+                    reverse("cancel_consultation", args=[booking.id]),
+                    follow=True,
+                )
+
+                self.assertContains(
+                    response,
+                    "This booking cannot be cancelled.",
+                )
+                booking.refresh_from_db()
+                self.assertEqual(booking.status, status)
+
     def test_student_request_does_not_change_booking_until_lecturer_approves(self):
         booking = self.create_approved_booking(
             self.now + timedelta(hours=5)
