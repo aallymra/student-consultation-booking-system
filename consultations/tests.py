@@ -482,19 +482,30 @@ class CompleteConsultationTests(TestCase):
                 follow=True,
             )
 
-    def test_completion_is_rejected_before_24_hours_and_button_is_disabled(self):
+    def test_completion_is_rejected_before_end_time_and_button_is_disabled(self):
         booking = self.create_booking()
-        completion_available_at = booking.slot.end_time + timedelta(hours=24)
 
         response = self.post_completion(
             booking,
-            completion_available_at - timedelta(microseconds=1),
+            booking.slot.end_time - timedelta(microseconds=1),
         )
 
-        self.assertContains(response, "after 24 hours have passed")
-        self.assertContains(response, "Available after 24 hours")
+        self.assertContains(response, "from its end time until 24 hours later")
+        self.assertContains(
+            response,
+            "Available after the consultation end time",
+        )
         booking.refresh_from_db()
         self.assertEqual(booking.status, "Approved")
+
+    def test_completion_is_allowed_at_consultation_end_time(self):
+        booking = self.create_booking()
+
+        response = self.post_completion(booking, booking.slot.end_time)
+
+        self.assertContains(response, "marked as completed successfully")
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, "Completed")
 
     def test_completion_is_allowed_exactly_24_hours_after_end(self):
         booking = self.create_booking()
@@ -506,18 +517,69 @@ class CompleteConsultationTests(TestCase):
         booking.refresh_from_db()
         self.assertEqual(booking.status, "Completed")
 
-    def test_completion_is_allowed_more_than_24_hours_after_end(self):
+    def test_manual_completion_is_rejected_more_than_24_hours_after_end(self):
         booking = self.create_booking()
-        completion_available_at = booking.slot.end_time + timedelta(hours=24)
+        request_time = booking.slot.end_time + timedelta(hours=24, seconds=1)
 
-        response = self.post_completion(
-            booking,
-            completion_available_at + timedelta(seconds=1),
-        )
+        with patch(
+            "consultations.views_lecturer.timezone.now",
+            return_value=request_time,
+        ):
+            response = self.client.post(
+                reverse("complete_consultation", args=[booking.id]),
+            )
 
-        self.assertContains(response, "marked as completed successfully")
+        self.assertEqual(response.status_code, 302)
         booking.refresh_from_db()
+        self.assertEqual(booking.status, "Approved")
+
+    def test_opening_upcoming_page_completes_expired_bookings_and_cancels_requests(self):
+        booking = self.create_booking()
+        proposed_start = booking.slot.end_time + timedelta(days=1)
+        proposed_slot = ConsultationSlot.objects.create(
+            lecturer=self.lecturer,
+            consultation_date=proposed_start.date(),
+            start_time=proposed_start,
+            end_time=proposed_start + timedelta(hours=1),
+        )
+        reschedule_request = RescheduleRequest.objects.create(
+            booking=booking,
+            proposed_slot=proposed_slot,
+            requester_role="Student",
+            status="Pending",
+        )
+        request_time = booking.slot.end_time + timedelta(hours=24, seconds=1)
+
+        with patch(
+            "consultations.views_lecturer.timezone.now",
+            return_value=request_time,
+        ):
+            response = self.client.get(
+                reverse("lecturer_upcoming_consultations"),
+            )
+
+        booking.refresh_from_db()
+        reschedule_request.refresh_from_db()
         self.assertEqual(booking.status, "Completed")
+        self.assertEqual(reschedule_request.status, "Cancelled")
+        self.assertNotIn(booking, response.context["consultations"])
+
+    def test_upcoming_page_keeps_booking_approved_at_24_hour_boundary(self):
+        booking = self.create_booking()
+        request_time = booking.slot.end_time + timedelta(hours=24)
+
+        with patch(
+            "consultations.views_lecturer.timezone.now",
+            return_value=request_time,
+        ):
+            response = self.client.get(
+                reverse("lecturer_upcoming_consultations"),
+            )
+
+        booking.refresh_from_db()
+        self.assertEqual(booking.status, "Approved")
+        self.assertIn(booking, response.context["consultations"])
+        self.assertTrue(response.context["consultations"][0].completion_available)
 
     def test_other_lecturer_cannot_complete_booking(self):
         booking = self.create_booking(lecturer=self.other_lecturer)

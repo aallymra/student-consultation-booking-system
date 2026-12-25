@@ -382,6 +382,17 @@ def lecturer_upcoming_consultations(request):
         return redirect("login")
 
     lecturer = request.user.lecturer
+    now = timezone.now()
+    expired_approved_bookings = Booking.objects.filter(
+        slot__lecturer=lecturer,
+        status="Approved",
+        slot__end_time__lt=now - timedelta(hours=24),
+    )
+    RescheduleRequest.objects.filter(
+        booking__in=expired_approved_bookings,
+        status="Pending",
+    ).update(status="Cancelled")
+    expired_approved_bookings.update(status="Completed")
 
     pending_reschedule_requests = RescheduleRequest.objects.filter(
         status="Pending"
@@ -404,10 +415,11 @@ def lecturer_upcoming_consultations(request):
         "slot__start_time"
     )
     consultations = list(consultations)
-    now = timezone.now()
     for booking in consultations:
         booking.completion_available = (
-            now >= booking.slot.end_time + timedelta(hours=24)
+            booking.slot.end_time
+            <= now
+            <= booking.slot.end_time + timedelta(hours=24)
         )
 
     selected_booking = None
@@ -508,11 +520,12 @@ def complete_consultation(request, booking_id):
         )
         return redirect("lecturer_upcoming_consultations")
 
-    completion_available_at = booking.slot.end_time + timedelta(hours=24)
-    if timezone.now() < completion_available_at:
+    now = timezone.now()
+    completion_deadline = booking.slot.end_time + timedelta(hours=24)
+    if now < booking.slot.end_time or now > completion_deadline:
         messages.error(
             request,
-            "This consultation can be marked as completed after 24 hours have passed from its end time."
+            "This consultation can be marked as completed from its end time until 24 hours later."
         )
         return redirect("lecturer_upcoming_consultations")
 

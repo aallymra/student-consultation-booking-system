@@ -81,7 +81,7 @@
                                 <button type="button" class="complete-btn" disabled>
                                     Mark as Completed
                                 </button>
-                                <small>Available after 24 hours</small>
+                                <small>Available after the consultation end time</small>
                             {% endif %}
                         </form>
                         {% with reschedule_request=booking.pending_reschedule_requests|first %}
