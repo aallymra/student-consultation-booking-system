@@ -751,6 +751,34 @@ class RescheduleWorkflowTests(TestCase):
         booking.refresh_from_db()
         self.assertEqual(booking.status, "Rejected")
 
+    def test_lecturer_cannot_update_processed_booking(self):
+        statuses = ("Approved", "Rejected", "Cancelled", "Completed")
+        for index, status in enumerate(statuses):
+            with self.subTest(status=status):
+                slot = self.create_slot(
+                    self.now + timedelta(hours=5 + index)
+                )
+                booking = Booking.objects.create(
+                    student=self.student,
+                    slot=slot,
+                    purpose="Project discussion",
+                    status=status,
+                )
+
+                new_status = "Rejected" if status == "Approved" else "Approved"
+                response = self.lecturer_client.post(
+                    reverse("update_booking_status", args=[booking.id]),
+                    {"status": new_status},
+                    follow=True,
+                )
+
+                self.assertContains(
+                    response,
+                    "This request has already been processed.",
+                )
+                booking.refresh_from_db()
+                self.assertEqual(booking.status, status)
+
     def test_student_can_cancel_pending_booking(self):
         slot = self.create_slot(self.now + timedelta(hours=5))
         booking = Booking.objects.create(
