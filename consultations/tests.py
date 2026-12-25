@@ -1084,6 +1084,24 @@ class RescheduleWorkflowTests(TestCase):
         self.assertContains(response, "This slot is no longer available.")
         self.assertFalse(Booking.objects.filter(slot=overlapping_slot).exists())
 
+    def test_second_student_cannot_book_same_slot(self):
+        slot = self.create_slot(self.now + timedelta(days=2))
+        self.post_booking_request(self.student_client, slot)
+
+        suffix = uuid4().hex[:8]
+        second_user = User.objects.create_user(username=f"second-{suffix}")
+        Student.objects.create(user=second_user, student_id=f"S2-{suffix}")
+        second_client = self.client_class()
+        second_client.force_login(second_user)
+
+        response = self.post_booking_request(second_client, slot)
+
+        self.assertContains(response, "This slot is no longer available.")
+        self.assertEqual(Booking.objects.filter(slot=slot).count(), 1)
+        booking = Booking.objects.get(slot=slot)
+        self.assertEqual(booking.student, self.student)
+        self.assertEqual(booking.status, "Pending")
+        
     def test_student_cannot_book_overlapping_slot_with_different_lecturer(self):
         other_lecturer, _ = self.create_other_lecturer()
         start_time = self.now + timedelta(days=2)
